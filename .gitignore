@@ -1,0 +1,4 @@
+*.zip
+referencia/
+**/Ejemplo*.xlsx
+__pycache__/
