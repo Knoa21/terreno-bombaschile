@@ -36,6 +36,15 @@ const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   await p.pdf({path: cuerpo, format: "Letter", preferCSSPageSize: true, printBackground: true,
     displayHeaderFooter: true, headerTemplate: header, footerTemplate: footer});
   await p.pdf({path: portada, format: "Letter", preferCSSPageSize: true, printBackground: true, pageRanges: "1"});
+  // hoja de datos de terreno (formato planilla Excel): página aparte, sin encabezado ni pie
+  const hoja = path.join(tmp, "hoja.pdf");
+  const tieneHoja = await p.evaluate(() => {
+    const t = document.getElementById("hoja"); if (!t) return false;
+    const css = document.querySelector("style").textContent;
+    document.head.innerHTML = "<meta charset='utf-8'><style>" + css + "@page{size:Letter;margin:10mm 14mm}@page:first{margin:10mm 14mm}</style>";
+    document.body.innerHTML = t.innerHTML; return true;
+  });
+  if (tieneHoja) await p.pdf({path: hoja, format: "Letter", preferCSSPageSize: true, printBackground: true, pageRanges: "1"});
   await b.close();
 
   // reemplazar la página 1 (portada) por la versión sin encabezado ni pie
@@ -45,8 +54,10 @@ from pypdf import PdfReader, PdfWriter
 c = PdfReader(sys.argv[1]); po = PdfReader(sys.argv[2]); w = PdfWriter()
 w.add_page(po.pages[0])
 for pg in c.pages[1:]: w.add_page(pg)
+import os
+if os.path.exists(sys.argv[5]): w.add_page(PdfReader(sys.argv[5]).pages[0])
 w.add_metadata({"/Title": sys.argv[4], "/Author": "Bombas Chile SpA"})
-w.write(sys.argv[3])`, cuerpo, portada, out, await Promise.resolve(meta.cliente + " – " + meta.pozo)]);
+w.write(sys.argv[3])`, cuerpo, portada, out, meta.cliente + " – " + meta.pozo, hoja]);
   fs.rmSync(tmp, {recursive: true, force: true});
   console.log("PDF:", out);
 })();

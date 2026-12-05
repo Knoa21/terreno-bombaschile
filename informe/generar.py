@@ -324,49 +324,69 @@ def generar(ruta):
         h.append(f'<section class="pag"><h2>{sec}. ANEXO: REGISTRO FOTOGRÁFICO</h2><table class="fotos">{"".join(filas)}</table></section>')
 
     # ===== PLANILLA DE TERRENO =====
-    h.append(planilla(d, prueba_rows, recup, logo, tipo, qf))
+    hoja = planilla(d, prueba_rows, recup, logo, tipo, qf)
 
     css = open(os.path.join(AQUI, "informe.css"), encoding="utf-8").read()
     meta = json.dumps({"pozo": pozo_lugar, "cliente": cliente, "logo": logo}, ensure_ascii=False)
     return f'''<!doctype html><html lang="es-CL"><head><meta charset="utf-8"><title>{esc(tipo.title())} – {esc(cliente)} – {esc(pozo)}</title>
-<style>{css}</style></head><body><script type="application/json" id="meta">{meta}</script>{"".join(h)}</body></html>'''
+<style>{css}</style></head><body><script type="application/json" id="meta">{meta}</script>{"".join(h)}<template id="hoja">{hoja}</template></body></html>'''
 
 
 def planilla(d, prueba_rows, recup, logo, tipo, qf):
-    """Hoja de datos de terreno (equivalente a la planilla Excel), al final del informe."""
-    e = lambda k: esc(d(k)) or "–"
-    rows = [
-        [("Propietario", e("cliente"), 3), ("Fecha", fecha_corta(d("fecha")), 1)],
-        [("Ubicación", esc(", ".join(x for x in [d("sector"), d("comuna"), d("region")] if x)) or "–", 3), ("N° informe", e("n_informe"), 1)],
-        [("Personal responsable", esc(" - ".join(x for x in [d("tecnico1"), d("tecnico2")] if x)) or "–", 3), ("Ingeniero a cargo", e("ingeniero"), 1)],
-        [("Bomba sumergible", e("b_marca"), 1), ("Modelo", e("b_modelo"), 1), ("N° serie", e("b_serie"), 1)],
-        [("N° etapas", e("b_etapas"), 1), ("Q diseño (L/s)", e("b_q"), 1), ("H diseño (m)", e("b_h"), 1)],
-        [("Diámetro columna", e("col_diam"), 1), ("Largo columna (m)", e("col_largo"), 1), ("Prof. bomba (m)", e("prof_bomba"), 1)],
-        [("Motor", e("m_marca"), 1), ("Modelo", e("m_modelo"), 1), ("N° serie", e("m_serie"), 1)],
-        [("HP / kW", f'{e("m_hp")} / {e("m_kw")}', 1), ("Tensión (V)", e("m_v"), 1), ("Corriente nominal (A)", e("m_in"), 1)],
-        [("R.P.M.", e("m_rpm"), 1), ("Arranque", e("arranque"), 1), ("Tipo mufa", e("mufa"), 1)],
-        [("Cables", f'{e("cab_lineas")} x {e("cab_largo")} m', 1), ("Sección", e("cab_seccion"), 1), ("Variador", e("vdf"), 1)],
-        [("Voltaje L1-L2", e("v12"), 1), ("L2-L3", e("v23"), 1), ("L3-L1", e("v31"), 1)],
-        [("Voltaje L1-N", e("v1n"), 1), ("L2-N", e("v2n"), 1), ("L3-N", e("v3n"), 1)],
-        [("Amperaje L1", e("i1"), 1), ("L2", e("i2"), 1), ("L3", e("i3"), 1)],
-        [("Aislación L1-L2", e("a12"), 1), ("L2-L3", e("a23"), 1), ("L3-L1", e("a31"), 1)],
-        [("Aislación L1-T", e("a1t"), 1), ("L2-T", e("a2t"), 1), ("L3-T", e("a3t"), 1)],
-        [("Int. automático (A)", e("int_aut"), 1), ("Relé térmico (A)", e("rele_t"), 1), ("Relé asimetría (%)", e("rele_asim"), 1)],
-        [("Temporizador (s)", e("temporizador"), 1), ("Horómetro (h)", e("horometro"), 1), ("Puesta a tierra (Ω)", e("r_tierra"), 1)],
-        [("Prof. pozo (m)", e("prof_pozo"), 1), ("Diámetro pozo", e("diam_pozo"), 1), ("Constructor", e("constructor"), 1)],
-        [("Nivel estático (m)", e("n_est"), 1), ("Caudal final (L/s)", fmt(qf, 1), 1), ("Presión descarga (bar)", e("p_desc"), 1)],
-        [("Aforador", f'{e("aforo")} {esc(d("aforo_diam"))}', 1), ("Coord. UTM", f'{e("huso")} E {e("utm_e")} N {e("utm_n")}', 1), ("Sumergencia mín. (m)", e("sumer_min"), 1)],
+    """Hoja de datos de terreno con el mismo formato de la planilla Excel original (última página, sin encabezado ni pie)."""
+    v = lambda k, u="": (f"{esc(d(k))} {u}".strip() if d(k) else "")
+    hora = esc(d("hora"))
+    L = lambda t: f'<td class="l">{t}</td>'
+    V = lambda t, c=1: f'<td class="v" colspan="{c}">{t}</td>' if c > 1 else f'<td class="v">{t}</td>'
+    sup = [
+        f'<tr><td class="l" colspan="2">Propietario :</td>{V(esc(d("cliente")), 3)}<td class="l">Fecha :</td>{V(fecha_corta(d("fecha")) if d("fecha") else "")}</tr>',
+        f'<tr><td class="l" colspan="2">Ubicación :</td>{V(esc(", ".join(x for x in [d("sector"), d("comuna"), d("region")] if x)), 3)}<td class="l">N° informe :</td>{V(v("n_informe"))}</tr>',
+        f'<tr><td class="l chico" colspan="2">Personal Responsable :</td>{V(esc(" - ".join(x for x in [d("tecnico1"), d("tecnico2")] if x)), 3)}<td class="l">Ingeniero :</td>{V(v("ingeniero"))}</tr>',
+        f'<tr><td class="l b" colspan="2">Bomba Sumergible</td>{V(v("b_marca"))}{L("Modelo")}{V(v("b_modelo"))}{L("N° serie")}{V(v("b_serie"))}</tr>',
+        f'<tr><td class="l" colspan="2">Nº Etapas</td>{V(v("b_etapas"))}{L("Q óptimo (l/seg)")}{V(v("b_q"))}{L("H ópt. (mts)")}{V(v("b_h"))}</tr>',
+        f'<tr><td class="l" colspan="2">Diámetro Columna</td>{V(v("col_diam"))}{L("Largo Columna")}{V(v("col_largo","m"))}{L("Prof. bomba")}{V(v("prof_bomba","m"))}</tr>',
+        f'<tr><td class="l b" colspan="2">Motor Marca</td>{V(v("m_marca"))}{L("Modelo")}{V(v("m_modelo"))}{L("N° serie")}{V(v("m_serie"))}</tr>',
+        f'<tr><td class="l" colspan="2">Hp</td>{V(v("m_hp"))}{L("Kw")}{V(v("m_kw"))}{L("R.P.M.")}{V(v("m_rpm"))}</tr>',
+        f'<tr><td class="l" colspan="2">Tensión (Volt)</td>{V(v("m_v"))}{L("Corriente Nominal (A)")}{V(v("m_in"))}{L("Arranque")}{V(v("arranque"))}</tr>',
+        f'<tr><td class="l" colspan="2">Cables</td>{V((v("cab_lineas") + "x" + v("cab_largo","m")) if d("cab_largo") else "")}{L("Sección cables")}{V(v("cab_seccion"))}{L("Tipo Mufa")}{V(v("mufa"))}</tr>',
+        f'<tr class="t"><td class="b">Parámetros</td>{L("Voltaje L1-L2")}{V(v("v12","V"))}{L("L2-L3")}{V(v("v23","V"))}{L("L3-L1")}{V(v("v31","V"))}</tr>',
+        f'<tr><td class="b">Eléctricos</td>{L("L1-N")}{V(v("v1n","V"))}{L("L2-N")}{V(v("v2n","V"))}{L("L3-N")}{V(v("v3n","V"))}</tr>',
+        f'<tr><td></td>{L("Amperaje L1")}{V(v("i1","A"))}{L("L2")}{V(v("i2","A"))}{L("L3")}{V(v("i3","A"))}</tr>',
+        f'<tr><td></td>{L("Aislación L1-L2")}{V(v("a12"))}{L("L2-L3")}{V(v("a23"))}{L("L3-L1")}{V(v("a31"))}</tr>',
+        f'<tr><td></td>{L("L1-T")}{V(v("a1t"))}{L("L2-T")}{V(v("a2t"))}{L("L3-T")}{V(v("a3t"))}</tr>',
+        f'<tr class="t"><td class="b" colspan="2">Tablero Eléctrico</td><td></td>{L("Relé Asimetría")}{V(v("rele_asim","%"))}{L("Variador")}{V(v("vdf"))}</tr>',
+        f'<tr><td class="l" colspan="2">Regul. Relé Térmico:</td>{V(v("rele_t","A"))}{L("Int. Automático")}{V(v("int_aut","A"))}{L("Temporizador")}{V(v("temporizador","s"))}</tr>',
+        f'<tr class="t"><td class="b izq" colspan="7">Prueba de Bombeo</td></tr>',
+        f'<tr><td class="izq" colspan="2">Profundidad del pozo :</td>{V(v("prof_pozo","m"))}<td></td>{L("Nivel estático inicial :")}{V(v("n_est","m"), 2)}</tr>',
+        f'<tr><td class="izq" colspan="2">Diámetro del pozo :</td>{V(v("diam_pozo"))}<td></td>{L("Constructor :")}{V(v("constructor"), 2)}</tr>',
+        f'<tr><td class="izq" colspan="2">Aforador :</td>{V(esc((d("aforo") + " " + d("aforo_diam")).strip()), 2)}{L("Sumergencia mín. :")}{V(v("sumer_min","m"), 2)}</tr>',
+        f'<tr><td class="izq chico" colspan="2">Coordenadas UTM WGS \'84 ({esc(d("huso"))})</td>{L("Este :")}{V(v("utm_e"))}{L("Norte :")}{V(v("utm_n"), 2)}</tr>',
     ]
-    t = "".join("<tr>" + "".join(f'<th>{a}</th><td colspan="{c}">{b}</td>' for a, b, c in r) + "</tr>" for r in rows)
-    rec = {r["t"]: r.get("n") for r in recup}
-    pr = [r for r in prueba_rows if (r.get("n") or "") or r["t"] <= 30]
-    lect = "".join(f'<tr><td>{r["t"]}</td><td>{esc(r.get("n")) or "–"}</td><td>{esc(r.get("q")) or "–"}</td><td>{esc(r.get("p")) or "–"}</td><td>{(esc(rec.get(r["t"])) or "–") if r["t"] in rec else ""}</td></tr>' for r in pr)
-    return f'''<section class="pag planilla">
-<div class="pl-cab"><b>{esc(tipo.upper())}</b><span>Planilla de datos de terreno</span></div>
-<table class="pl">{t}</table>
-<table class="pl pl-prueba"><thead><tr><th>Tiempo (min)</th><th>Nivel (m)</th><th>Caudal (L/s)</th><th>Presión (bar)</th><th>Recuperación nivel (m)</th></tr></thead><tbody>{lect}</tbody></table>
-<table class="pl"><tr><th>Observaciones</th><td class="izq">{e("obs")}</td></tr></table>
-</section>'''
+    pr = list(prueba_rows)
+    izq, der = pr[:27], pr[27:]
+    rec = list(recup)
+    filas = []
+    for k in range(max(27, len(rec))):
+        a = izq[k] if k < len(izq) else None
+        b = der[k] if k < len(der) else None
+        r = rec[k] if k < len(rec) else None
+        fh = fecha_corta(d("fecha")) if k == 0 and d("fecha") else (hora if k == 1 else "")
+        cel = lambda x, key: ((esc(x.get(key)) or (esc(d("n_est")) if (x is a and x["t"] == 0 and key == "n") else "") or "-") if x else "")
+        filas.append(f'<tr><td class="v c">{fh}</td><td class="n">{a["t"] if a else ""}</td><td class="v c">{cel(a,"n")}</td>'
+                     f'<td class="n">{b["t"] if b else ""}</td><td class="c">{cel(b,"n")}</td>'
+                     f'<td class="n">{r["t"] if r else ""}</td><td class="v c">{cel(r,"n")}</td></tr>')
+    q = esc(fmt_q(qf)) + " L/s" if qf else "-"
+    return f'''<div class="hoja">
+<div class="h-cab"><div class="h-izq"><img src="{logo}" alt="Bombas Chile"><div>VENTA Y SERVICIO DE BOMBAS<br>DE POZO PROFUNDO<br>MONTAJES - ASESORÍAS</div></div>
+<div class="h-der"><div class="h-tit">{esc(tipo.upper())}</div><div class="h-pozo">{esc(d("pozo"))}</div><div>Camino Público San Pedro 9610 - Pudahuel<br>Fono: 228988350</div></div></div>
+<table class="hs">{"".join(sup)}</table>
+<table class="hp"><colgroup><col style="width:18%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:22%"><col style="width:12%"><col style="width:12%"></colgroup>
+<tr class="t"><td></td><td class="b izq">Caudal:</td><td class="v c">{q}</td><td class="b izq">Caudal:</td><td class="v c">-</td><td class="b c" colspan="2">Recuperación</td></tr>
+<tr><td class="b c">Fecha</td><td class="c peq">Tiempo</td><td class="c peq">Nivel</td><td class="c peq">Tiempo</td><td class="c peq">Nivel</td><td class="c peq">Tiempo</td><td class="c peq">Nivel</td></tr>
+<tr class="u"><td class="b c">Hora</td><td class="c peq">Minutos</td><td class="c peq">Agua</td><td class="c peq">Minutos</td><td class="c peq">Agua</td><td class="c peq">Minutos</td><td class="c peq">Agua</td></tr>
+{"".join(filas)}</table>
+<table class="ho"><tr><td class="b" style="width:18%">Observaciones:</td><td class="v">{esc(d("obs"))}</td></tr><tr><td colspan="2" class="firmab">Bombas Chile</td></tr></table>
+</div>'''
 
 
 if __name__ == "__main__":
