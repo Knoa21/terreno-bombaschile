@@ -380,7 +380,7 @@ def planilla(d, prueba_rows, recup, logo, tipo, qf):
 <div class="h-cab"><div class="h-izq"><img src="{logo}" alt="Bombas Chile"></div>
 <div class="h-der"><div class="h-tit">{esc(tipo.upper())}</div><div class="h-pozo">{esc(d("pozo"))}</div></div></div>
 <table class="hs">{"".join(sup)}</table>
-<table class="hp"><colgroup><col style="width:18%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:22%"><col style="width:12%"><col style="width:12%"></colgroup>
+<table class="hp"><colgroup><col style="width:16%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
 <tr class="t"><td></td><td class="b izq">Caudal:</td><td class="v c">{q}</td><td class="b izq">Caudal:</td><td class="v c">-</td><td class="b c" colspan="2">Recuperación</td></tr>
 <tr><td class="b c">Fecha</td><td class="c peq">Tiempo</td><td class="c peq">Nivel</td><td class="c peq">Tiempo</td><td class="c peq">Nivel</td><td class="c peq">Tiempo</td><td class="c peq">Nivel</td></tr>
 <tr class="u"><td class="b c">Hora</td><td class="c peq">Minutos</td><td class="c peq">Agua</td><td class="c peq">Minutos</td><td class="c peq">Agua</td><td class="c peq">Minutos</td><td class="c peq">Agua</td></tr>

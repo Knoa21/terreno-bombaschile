@@ -64,6 +64,7 @@ section.pag>h2:first-child{margin-top:0}
 .h-tit{font-size:13pt}
 .h-pozo{border:1.2pt solid #000;color:#003F94;font-weight:700;text-align:center;width:52mm;margin:1pt 0 5pt auto;font-size:8.6pt}
 .hs,.hp,.ho{width:100%;border-collapse:collapse;border:.8pt solid #000}
+.hp{table-layout:fixed}
 .hs{border-bottom:0}.hp{border-bottom:0}
 .hs td,.hp td,.ho td{padding:.6pt 4pt;white-space:nowrap}
 .hs tr{border-bottom:.5pt solid #000}
