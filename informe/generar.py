@@ -72,6 +72,12 @@ def b64(path, mime="image/png"):
         return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
 
 
+def sin_par(t):
+    """Quita los paréntesis explicativos (ej. "< 5 % (Franklin / KSB)" → "< 5 %")."""
+    import re
+    return re.sub(r"\s*\([^)]*\)", "", t or "").strip()
+
+
 def minus(t):
     t = (t or "").strip().rstrip(".")
     return t[:1].lower() + t[1:] if t[1:2].islower() else t
@@ -277,7 +283,7 @@ def generar(ruta):
 <table class="niv"><thead><tr><th>Tiempo (min)</th><th>Nivel del agua (m)</th></tr></thead><tbody>{filas}</tbody></table></div>''')
 
     if chequeos:
-        filas = "".join(f'<tr><td class="izq">{esc(c["indicador"])}</td><td>{esc(c["texto"])}</td><td>{esc(c["criterio"])}</td><td>{esc(c["estado"])}</td></tr>' for c in chequeos)
+        filas = "".join(f'<tr><td class="izq">{esc(sin_par(c["indicador"]))}</td><td>{esc(c["texto"])}</td><td>{esc(sin_par(c["criterio"]))}</td><td>{esc(c["estado"])}</td></tr>' for c in chequeos)
         h.append(f'''<p class="antes-tabla">Con las mediciones anteriores se verificaron los siguientes parámetros de operación:</p>
 <table class="niv verif"><thead><tr><th>Parámetro</th><th>Valor</th><th>Criterio</th><th>Resultado</th></tr></thead><tbody>{filas}</tbody></table>''')
     sec += 1
@@ -301,7 +307,7 @@ def generar(ruta):
         concl.append(s + ".")
     for c in chequeos:
         if c["estado"] in ("Observación", "No cumple") and c.get("comentario"):
-            concl.append(f"Respecto del {esc(minus(c['indicador']))}, que alcanzó un {esc(c['texto'])} (criterio {esc(c['criterio'])}), se recomienda {esc(minus(c['comentario']))}.")
+            concl.append(f"Respecto del {esc(minus(sin_par(c['indicador'])))}, que alcanzó un {esc(c['texto'])}, con un criterio de {esc(sin_par(c['criterio']))}, se recomienda {esc(minus(c['comentario']))}.")
     if d("obs"):
         concl.append(esc(d("obs")))
     h.append(f'<div class="junto"><h2>{sec}. CONCLUSIÓN</h2>' + "".join(f"<p>{x}</p>" for x in concl) +
