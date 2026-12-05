@@ -10,7 +10,7 @@ Responsable del proyecto: Benjamín Flández (Subgerente de Ingeniería). Lee `p
 - [x] Paso 1 – Diagnóstico de planillas e informes actuales → `proyecto/DIAGNOSTICO.md`.
 - [x] Paso 2 – Planilla Excel v2 con validaciones, hoja de resultados y protección → `planilla/`.
 - [x] Paso 2b – **App web de terreno** (PWA offline) que reemplaza a la planilla en el celular → `app/`, `docs/`. Aprobada por Benjamín. Publicada con GitHub Pages desde `/docs`.
-- [ ] Paso 3 – Diseño del **informe PDF** con la imagen de Bombas Chile (estructura en `proyecto/PLAN.md`). Borrador v1 en `informe/` (`generar.py` arma HTML desde el .zip de la app + `informe.css`; `a_pdf.js` lo imprime con Chromium/Playwright; encabezado y pie con `@page` margin boxes). En revisión por Benjamín.
+- [ ] Paso 3 – Diseño del **informe PDF** con la imagen de Bombas Chile (estructura en `proyecto/PLAN.md`). Borrador v2 en `informe/`: **mismo diseño de los informes Word originales** (Benjamín rechazó el v1 "con cara de IA"): carta, portada con franjas azules, encabezado logo + Pozo/Nombre del Cliente, secciones numeradas en prosa (objetivo, antecedentes, bitácora, puesta en marcha con tablas simples, conclusión + firma), anexo fotográfico en grilla y planilla de terreno al final. `generar.py` (HTML desde el .zip) + `informe.css` + `a_pdf.js` (Chromium con encabezado/pie y portada sin ellos, pypdf). En revisión.
 - [ ] Paso 4 – **Generador** que lee el `.zip` que exporta la app (o la planilla v2) y produce el PDF; el redactor solo agrega bitácora, conclusión y revisa.
 
 ## Arquitectura de la app (`app/src.html`)

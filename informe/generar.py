@@ -1,4 +1,7 @@
-"""Genera el informe (HTML listo para PDF) desde el paquete que exporta la app de terreno (formato bch-terreno/1).
+"""Genera el informe de puesta en marcha / inspección con el formato tradicional de Bombas Chile
+(el mismo de los informes Word: portada con franjas, encabezado Pozo / Cliente, secciones numeradas,
+tablas simples, registro fotográfico y planilla de terreno al final), desde el paquete que exporta
+la app de terreno (formato bch-terreno/1).
 
 Uso:  python3 informe/generar.py <carpeta o .zip del paquete> [salida.html]
 Luego: node informe/a_pdf.js salida.html salida.pdf
@@ -8,17 +11,14 @@ import base64, html, json, math, os, sys, zipfile, datetime
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
-EMPRESA = "Bombas Chile SpA – Captación, Depuración y Distribución de Aguas"
-DIRECCION = "Camino Público San Pedro 9610, Pudahuel, Santiago, Chile · Fono +56 2 2898 8350 · www.bombaschile.cl"
 FIRMA = ("Benjamín Flández J.", "Subgerente de Ingeniería", "Bombas Chile SpA")
 
-OBJETIVOS = {
-    "Instalación nueva": "Instalar y poner en marcha el equipo de bombeo en el pozo, verificando su correcto funcionamiento eléctrico e hidráulico mediante una prueba de bombeo.",
-    "Reemplazo de bomba": "Reemplazar la bomba del pozo y poner en marcha el equipo, verificando su correcto funcionamiento eléctrico e hidráulico.",
-    "Reemplazo de motor": "Reemplazar el motor sumergible y poner en marcha el equipo, verificando su correcto funcionamiento eléctrico e hidráulico.",
-    "Reemplazo de bomba y motor": "Reemplazar el conjunto bomba-motor y poner en marcha el equipo, verificando su correcto funcionamiento eléctrico e hidráulico.",
-    "Inspección eléctrica": "Inspeccionar el estado eléctrico del equipo de bombeo y su tablero, identificando hallazgos y recomendaciones.",
-    "Mantención": "Realizar la mantención del equipo de bombeo y verificar su funcionamiento posterior.",
+TRABAJOS = {
+    "Instalación nueva": "la instalación del grupo motobomba sumergible, de las piezas especiales de descarga, canalización eléctrica, tablero y puesta en marcha del sistema",
+    "Reemplazo de bomba": "el retiro de la bomba existente, la instalación de la nueva bomba y la puesta en marcha del sistema",
+    "Reemplazo de motor": "el retiro del motor existente, la instalación del nuevo motor sumergible y la puesta en marcha del sistema",
+    "Reemplazo de bomba y motor": "el retiro del equipo existente, la instalación del nuevo grupo motobomba sumergible y la puesta en marcha del sistema",
+    "Mantención": "la mantención del equipo de bombeo y su posterior puesta en marcha",
 }
 
 
@@ -32,38 +32,49 @@ def num(s):
         return None
     if isinstance(s, (int, float)):
         return float(s)
+    t = str(s).strip().replace(" ", "")
+    if "," in t:
+        t = t.replace(".", "").replace(",", ".")
     try:
-        return float(str(s).replace(".", "").replace(",", ".")) if str(s).count(",") == 1 and str(s).count(".") >= 1 else float(str(s).replace(",", "."))
+        return float(t)
     except ValueError:
         return None
 
 
 def fmt(v, dec=1):
     if v is None:
-        return "—"
+        return "–"
     s = f"{v:,.{dec}f}"
     return s.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def fmt_q(v):
+    return fmt(v, 0 if v is not None and float(v).is_integer() else 1)
 
 
 def fecha_larga(iso):
     try:
         d = datetime.date.fromisoformat(iso)
-        return f"{d.day} de {MESES[d.month - 1]} de {d.year}"
+        return f"{d.day:02d} de {MESES[d.month - 1]} de {d.year}"
     except Exception:
-        return iso or "—"
+        return iso or "–"
 
 
 def fecha_corta(iso):
     try:
-        d = datetime.date.fromisoformat(iso)
-        return d.strftime("%d-%m-%Y")
+        return datetime.date.fromisoformat(iso).strftime("%d-%m-%Y")
     except Exception:
-        return iso or "—"
+        return iso or "–"
 
 
-def b64(path, mime):
+def b64(path, mime="image/png"):
     with open(path, "rb") as f:
         return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
+
+
+def minus(t):
+    t = (t or "").strip().rstrip(".")
+    return t[:1].lower() + t[1:] if t[1:2].islower() else t
 
 
 class Paquete:
@@ -85,42 +96,39 @@ class Paquete:
             return None
 
 
-# ---------- gráfico ----------
-def grafico(puntos, titulo_x, color="#003F94", ancho=640, alto=230, nivel_ref=None, etiqueta_ref=None):
-    """Línea nivel vs tiempo, eje Y invertido (profundidad crece hacia abajo)."""
+# ---------- gráfico sobrio, mismo estilo de las tablas ----------
+def grafico(puntos, titulo_x, ancho=600, alto=210, ref=None):
     pts = [(t, n) for t, n in puntos if n is not None]
     if len(pts) < 2:
-        return '<p class="nota">Sin lecturas suficientes para graficar.</p>'
-    ml, mr, mt, mb = 48, 16, 12, 34
+        return ""
+    ml, mr, mt, mb = 46, 14, 10, 32
     W, H = ancho - ml - mr, alto - mt - mb
     tmax = max(t for t, _ in pts) or 1
-    ys = [n for _, n in pts] + ([nivel_ref] if nivel_ref is not None else [])
-    y0 = math.floor(min(ys)) - (1 if min(ys) > 1 else 0)
-    y1 = math.ceil(max(ys)) + 1
-    paso = max(1, math.ceil((y1 - y0) / 6))
+    ys = [n for _, n in pts] + ([ref] if ref is not None else [])
+    rango = max(ys) - min(ys)
+    paso = next((x for x in [0.5, 1, 2, 5, 10, 20, 50] if rango / x <= 7), 100)
+    y0 = math.floor(min(ys) / paso) * paso
+    y1 = math.ceil(max(ys) / paso) * paso + (paso if max(ys) % paso == 0 else 0)
     X = lambda t: ml + W * t / tmax
     Y = lambda n: mt + H * (n - y0) / (y1 - y0)
-    g = [f'<svg viewBox="0 0 {ancho} {alto}" class="graf" role="img">']
+    g = [f'<svg viewBox="0 0 {ancho} {alto}" class="graf">']
     v = y0
     while v <= y1:
-        g.append(f'<line x1="{ml}" x2="{ml+W}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="grid"/><text x="{ml-6}" y="{Y(v)+3.5:.1f}" class="eje" text-anchor="end">{fmt(v,0)}</text>')
+        g.append(f'<line x1="{ml}" x2="{ml+W}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="#d0d0d0" stroke-width=".5"/><text x="{ml-5}" y="{Y(v)+3.5:.1f}" text-anchor="end">{fmt(v, 0 if paso >= 1 else 1)}</text>')
         v += paso
-    pasos_t = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480]
-    pt = next((p for p in pasos_t if tmax / p <= 8), 480)
+    g.append(f'<rect x="{ml}" y="{mt}" width="{W}" height="{H}" fill="none" stroke="#000" stroke-width=".6"/>')
+    pt = next((p for p in [1, 2, 5, 10, 15, 30, 60, 120, 240] if tmax / p <= 8), 480)
     t = 0
     while t <= tmax:
-        g.append(f'<text x="{X(t):.1f}" y="{mt+H+16}" class="eje" text-anchor="middle">{t}</text>')
+        g.append(f'<text x="{X(t):.1f}" y="{mt+H+14}" text-anchor="middle">{t}</text>')
         t += pt
-    g.append(f'<text x="{ml+W/2}" y="{alto-2}" class="eje" text-anchor="middle">{esc(titulo_x)}</text>')
-    g.append(f'<text x="12" y="{mt+H/2}" class="eje" text-anchor="middle" transform="rotate(-90 12 {mt+H/2})">Nivel (m bajo boca de pozo)</text>')
-    if nivel_ref is not None:
-        g.append(f'<line x1="{ml}" x2="{ml+W}" y1="{Y(nivel_ref):.1f}" y2="{Y(nivel_ref):.1f}" class="ref"/><text x="{ml+W-4}" y="{Y(nivel_ref)-4:.1f}" class="eje" text-anchor="end">{esc(etiqueta_ref)}</text>')
+    g.append(f'<text x="{ml+W/2}" y="{alto-3}" text-anchor="middle">{esc(titulo_x)}</text>')
+    g.append(f'<text x="11" y="{mt+H/2}" text-anchor="middle" transform="rotate(-90 11 {mt+H/2})">Nivel del agua (m)</text>')
+    if ref is not None:
+        g.append(f'<line x1="{ml}" x2="{ml+W}" y1="{Y(ref):.1f}" y2="{Y(ref):.1f}" stroke="#666" stroke-width=".8" stroke-dasharray="4 3"/><text x="{ml+W-4}" y="{Y(ref)-4:.1f}" text-anchor="end">Nivel estático</text>')
     d = " ".join(f"{'M' if i == 0 else 'L'}{X(t):.1f},{Y(n):.1f}" for i, (t, n) in enumerate(pts))
-    g.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2" stroke-linejoin="round"/>')
-    for t, n in pts:
-        g.append(f'<circle cx="{X(t):.1f}" cy="{Y(n):.1f}" r="2.6" fill="{color}" stroke="#fff" stroke-width="1"/>')
-    tl, nl = pts[-1]
-    g.append(f'<text x="{X(tl)-6:.1f}" y="{Y(nl)+16:.1f}" class="lbl" text-anchor="end">{fmt(nl,2)} m</text>')
+    g.append(f'<path d="{d}" fill="none" stroke="#003F94" stroke-width="1.6"/>')
+    g += [f'<circle cx="{X(t):.1f}" cy="{Y(n):.1f}" r="2.2" fill="#003F94"/>' for t, n in pts]
     g.append("</svg>")
     return "".join(g)
 
@@ -131,207 +139,229 @@ def generar(ruta):
     J = P.j
     inf, res = J["informe"], J["resultados"]
     D = inf["datos"]
-    d = lambda k: (D.get(k) or "").strip() if isinstance(D.get(k), str) else D.get(k)
+    d = lambda k: (str(D.get(k)).strip() if D.get(k) not in (None, "") else "")
     n = lambda k: num(D.get(k))
-
-    def val(k, u="", dec=None):
-        x = d(k)
-        if not x:
-            return "—"
-        if dec is not None and num(x) is not None:
-            x = fmt(num(x), dec)
-        return f"{esc(x)} {u}".strip()
 
     tipo = d("tipo") or "INFORME DE PUESTA EN MARCHA"
     es_insp = "INSPECC" in tipo.upper()
-    cliente, pozo = d("cliente") or "—", d("pozo") or "—"
-    ubic = ", ".join(x for x in [d("sector"), d("comuna"), d("region")] if x) or "—"
-    utm = f"E {fmt(n('utm_e'),0)} · N {fmt(n('utm_n'),0)} · Huso {esc(d('huso'))} (WGS 84)" if n("utm_e") and n("utm_n") else "—"
-    estado = res.get("estado", "")
-    ecls = "bad" if estado.startswith("NO") else "na" if estado.startswith("INCOMPLETO") else "warn" if "OBSERV" in estado else "ok"
-    logo = b64(os.path.join(RAIZ, "proyecto", "logo_bch_azul_1200px.png"), "image/png")
-    # logo del encabezado: 32 px CSS de alto (≈ 8,5 mm, ≈ 32 mm de ancho), a 3x para impresión nítida
-    import io
-    from PIL import Image
-    _im = Image.open(os.path.join(RAIZ, "proyecto", "logo_bch_azul.png"))
-    _buf = io.BytesIO(); _im.resize((round(96 * _im.width / _im.height), 96), Image.LANCZOS).save(_buf, "PNG")
-    simbolo = "data:image/png;base64," + base64.b64encode(_buf.getvalue()).decode()
+    cliente, pozo = d("cliente") or "–", d("pozo") or "–"
+    lugar = d("sector") or d("comuna")
+    pozo_lugar = pozo + (f", {d('sector')}" if d("sector") else "") + (f" – {d('comuna')}" if d("comuna") else "")
+    logo = b64(os.path.join(RAIZ, "proyecto", "logo_bch_azul_1200px.png"))
 
-    # cálculos de apoyo
-    V = [n(k) for k in ("v12", "v23", "v31")]
+    V = {k: n(k) for k in ("v12", "v23", "v31", "v1n", "v2n", "v3n")}
     I = [n(k) for k in ("i1", "i2", "i3")]
-    vavg = sum(V) / 3 if all(x is not None for x in V) else None
-    iavg = sum(I) / 3 if all(x is not None for x in I) else None
-    dv = max(abs(x - vavg) for x in V) / vavg if vavg else None
-    di = max(abs(x - iavg) for x in I) / iavg if iavg else None
-    prueba = [(r["t"], num(r.get("n"))) for r in inf.get("prueba", [])]
+    mmax = n("megger_max")
+    prueba_rows = inf.get("prueba", [])
+    prueba = [(r["t"], num(r.get("n"))) for r in prueba_rows]
     if prueba and prueba[0][1] is None and n("n_est") is not None:
         prueba[0] = (0, n("n_est"))
-    recup = [(r["t"], num(r.get("n"))) for r in inf.get("recup", [])]
-    nd, abat, qf, qesp = res.get("nivel_dinamico_final"), res.get("abatimiento"), res.get("caudal_final"), res.get("caudal_especifico")
-    pb = n("prof_bomba") if n("prof_bomba") is not None else n("col_largo")
-    sumer = pb - nd if (pb is not None and nd is not None) else None
+    lect = [(t, v) for t, v in prueba if v is not None]
+    recup = inf.get("recup", [])
+    rec = [(r["t"], num(r.get("n"))) for r in recup if num(r.get("n")) is not None]
+    nd, qf = res.get("nivel_dinamico_final"), res.get("caudal_final")
+    tfin = lect[-1][0] if lect else None
     chequeos = res.get("chequeos", [])
-
-    def pill(e):
-        c = {"Cumple": "ok", "Observación": "warn", "No cumple": "bad"}.get(e, "na")
-        ic = {"ok": "✓", "warn": "!", "bad": "✕"}.get(c, "–")
-        return f'<span class="pill {c}"><b>{ic}</b> {esc(e)}</span>'
-
-    def kv(filas):
-        return '<table class="kv">' + "".join(f"<tr><th>{esc(a)}</th><td>{b}</td></tr>" for a, b in filas) + "</table>"
 
     h = []
     # ===== PORTADA =====
+    utm = ""
+    if n("utm_e") and n("utm_n"):
+        utm = f'''<div class="c-utm">COORDENADAS UTM WGS '84 {esc(d("huso"))}</div>
+<div class="c-utm2"><span>E: {fmt(n("utm_e"),0)}m</span><span>N: {fmt(n("utm_n"),0)}m</span></div>'''
     h.append(f'''<section class="portada">
-  <img class="p-logo" src="{logo}" alt="Bombas Chile">
-  <div class="p-centro">
-    <div class="p-tipo">{esc(tipo)}</div>
-    <h1>{esc(cliente)}</h1>
-    <div class="p-pozo">{esc(pozo)}</div>
-    <table class="p-datos">
-      <tr><th>Ubicación</th><td>{esc(ubic)}</td></tr>
-      <tr><th>Coordenadas UTM</th><td>{utm}</td></tr>
-      <tr><th>Fecha del trabajo</th><td>{fecha_larga(d("fecha"))}</td></tr>
-      <tr><th>N° de informe</th><td>{esc(d("n_informe") or "—")}</td></tr>
-    </table>
-    <div class="estado {ecls}">Resultado: {esc(estado)}</div>
-  </div>
-  <div class="p-pie"><b>Bombas Chile SpA</b> · Captación, Depuración y Distribución de Aguas<br>{esc(DIRECCION)}</div>
-</section>''')
+<svg class="franjas" viewBox="0 0 216 279" preserveAspectRatio="none">
+  <polygon points="118,0 216,0 216,118" fill="#DDE3F0"/><polygon points="150,0 216,0 216,92" fill="#003F94"/>
+  <polygon points="0,150 0,279 70,279" fill="#DDE3F0"/><polygon points="0,190 0,279 40,279" fill="#003F94"/>
+</svg>
+<div class="c-cuerpo">
+  <img class="c-logo" src="{logo}" alt="Bombas Chile">
+  <div class="c-titulo">{esc(tipo.upper())}</div>
+  <div class="c-cliente">{esc(cliente)}</div>
+  <div class="c-pozo">{esc(pozo_lugar)}</div>
+  {utm}
+  <div class="c-fecha">{fecha_larga(d("fecha"))}</div>
+</div></section>''')
 
-    # ===== 1. RESUMEN =====
-    tiles = [("Caudal final", fmt(qf, 1), "L/s"), ("Nivel dinámico", fmt(nd, 2), "m"), ("Abatimiento", fmt(abat, 2), "m"),
-             ("Caudal específico", fmt(qesp, 2), "L/s/m"), ("Sumergencia", fmt(sumer, 1), "m"), ("Corriente promedio", fmt(iavg, 1), "A")]
-    filas = "".join(f'<tr><td>{esc(c["indicador"])}</td><td class="num">{esc(c["texto"])}</td><td class="crit">{esc(c["criterio"])}</td><td>{pill(c["estado"])}</td></tr>'
-                    + (f'<tr class="com"><td colspan="4">{esc(c["comentario"])}</td></tr>' if c.get("comentario") else "") for c in chequeos)
-    falt = res.get("faltantes") or []
-    h.append(f'''<section class="pag">
-<h2><span>1</span>Resumen de resultados</h2>
-<div class="estado {ecls} grande">{esc(estado)}</div>
-<div class="tiles">{"".join(f'<div class="tile"><small>{a}</small><b>{b}</b><i>{u}</i></div>' for a, b, u in tiles)}</div>
-<table class="tabla chk"><thead><tr><th>Indicador</th><th class="num">Valor</th><th>Criterio</th><th>Estado</th></tr></thead><tbody>{filas}</tbody></table>
-{('<p class="nota"><b>Datos faltantes:</b> ' + esc(", ".join(falt)) + "</p>") if falt else ""}
-<p class="nota">Criterios: NEMA MG-1 (desbalance de voltaje), recomendaciones Franklin Electric / KSB (desbalance de corriente, aislación AIM, sumergencia) y criterios internos de Bombas Chile.</p>
-''')
+    # ===== 1. OBJETIVO =====
+    sec = 1
+    ubic = f", ubicado en {esc(lugar)}" if lugar else ""
+    if es_insp:
+        obj = [f"A solicitud del cliente, se ejecutó la inspección eléctrica del sistema de bombeo del {esc(pozo)}{ubic}.",
+               "Los trabajos contemplaron la revisión del tablero eléctrico, protecciones, cables y motor, con el fin de evaluar su estado y entregar las recomendaciones correspondientes."]
+    else:
+        trab = TRABAJOS.get(d("objetivo"), TRABAJOS["Instalación nueva"])
+        q = f" de {fmt_q(n('q_req'))} L/s" if n("q_req") else ""
+        obj = [f"A solicitud del cliente, se ejecutó la habilitación del sistema de bombeo del {esc(pozo)}{ubic}.",
+               f"Los trabajos contemplaron {trab}. Esta última con el fin de verificar la entrega del caudal de diseño{q} requerido por el cliente."]
+    h.append(f'<section class="pag"><h2>{sec}. OBJETIVO DEL PROYECTO</h2>' + "".join(f"<p>{x}</p>" for x in obj))
+    sec += 1
 
-    # ===== 2. OBJETIVO =====
-    obj = OBJETIVOS.get(d("objetivo"), "Verificar el funcionamiento del equipo de bombeo.")
-    h.append(f'<h2><span>2</span>Objetivo del trabajo</h2><p>{esc(obj)}</p>')
-    equipo = [("Técnico responsable", val("tecnico1")), ("Técnico de apoyo", val("tecnico2")), ("Recibe por el cliente", val("recibe")),
-              ("Fecha y hora de inicio", f'{fecha_corta(d("fecha"))} {esc(d("hora") or "")}'.strip())]
-    h.append(kv(equipo))
+    # ===== 2. ANTECEDENTES =====
+    partes = []
+    if d("b_marca"):
+        s = f"El sistema de bombeo está compuesto por una bomba sumergible {esc(d('b_marca'))}" + (f", modelo {esc(d('b_modelo'))}" if d("b_modelo") else "")
+        if d("m_marca"):
+            s += f", acoplada a un motor {esc(d('m_marca'))}" + (f", modelo {esc(d('m_modelo'))}" if d("m_modelo") else "") + (f", de {esc(d('m_hp'))} HP" if d("m_hp") else "")
+        s += "."
+        if d("b_q") and d("b_h"):
+            s += f" El equipo fue dimensionado para un punto de operación de {esc(d('b_q'))} L/s a {esc(d('b_h'))} m.c.a."
+        partes.append(s)
+    s2 = []
+    if d("col_largo"):
+        diam = d("col_diam").replace('"', "")
+        s2.append(f"El grupo motobomba se instaló con columna de {esc(d('col_mat').lower() or 'acero')}" + (f" de {esc(diam)}\"" if diam else "")
+                  + f", con una longitud total de {esc(d('col_largo'))} m" + (f", quedando la bomba a {esc(d('prof_bomba'))} m de profundidad" if d("prof_bomba") else "") + ".")
+    if d("cab_largo"):
+        lin = d("cab_lineas")
+        s2.append(f"El cable de fuerza se dispuso en {'una línea' if lin in ('', '1') else esc(lin) + ' líneas'} de {esc(d('cab_largo'))} m de longitud, con sección de {esc(d('cab_seccion'))}"
+                  + (f" y mufa {esc(d('mufa'))}" if d("mufa") else "") + ".")
+    if s2:
+        partes.append(" ".join(s2))
+    arr = d("arranque")
+    if arr == "Variador de frecuencia" or d("vdf"):
+        partes.append(f"En cuanto a los equipos de control, el sistema cuenta con un variador de frecuencia {esc(d('vdf'))}".rstrip() + (f", operando a {esc(d('hz'))} Hz" if d("hz") else "") + ".")
+    elif arr:
+        s3 = f"El tablero eléctrico cuenta con partida {esc(arr.lower())}" + (f", interruptor automático de {esc(d('int_aut'))} A" if d("int_aut") else "")
+        s3 += f" y relé térmico regulado en {esc(d('rele_t'))} A" if d("rele_t") else ""
+        partes.append(s3 + ".")
+    h.append(f'<h2>{sec}. ANTECEDENTES DEL EQUIPO</h2>' + "".join(f"<p>{x}</p>" for x in partes))
+    sec += 1
 
-    # ===== 3. ANTECEDENTES =====
-    bomba = [("Marca y modelo", f'{val("b_marca")} {esc(d("b_modelo") or "")}'), ("N° de serie", val("b_serie")), ("N° de etapas", val("b_etapas")),
-             ("Punto de diseño", f'{val("b_q","L/s")} @ {val("b_h","m.c.a.")}'), ("Columna", f'{val("col_diam","pulg")} · {val("col_mat")} · {val("col_largo","m")}'),
-             ("Profundidad de la bomba", val("prof_bomba", "m")), ("Válvula de retención", val("retencion"))]
-    motor = [("Marca y modelo", f'{val("m_marca")} {esc(d("m_modelo") or "")}'), ("N° de serie", val("m_serie")), ("Potencia", f'{val("m_hp","HP")} / {val("m_kw","kW")}'),
-             ("Tensión / corriente nominal", f'{val("m_v","V")} / {val("m_in","A")}'), ("Velocidad", val("m_rpm", "rpm")), ("Arranque", val("arranque"))]
-    cables = [("Líneas de cable", val("cab_lineas")), ("Largo por línea", val("cab_largo", "m")), ("Sección", val("cab_seccion")), ("Tipo de mufa", val("mufa"))]
-    tablero = [("Interruptor automático", val("int_aut", "A")), ("Relé térmico", val("rele_t", "A")), ("Relé de asimetría", val("rele_asim", "%")),
-               ("Temporizador Y-Δ", val("temporizador", "s")), ("Protección por nivel", val("prot_nivel")), ("Variador", val("vdf")),
-               ("Puesta a tierra", val("r_tierra", "Ω"))]
-    h.append(f'''<h2><span>3</span>Antecedentes del equipo</h2>
-<div class="dos"><div><h3>Bomba y columna</h3>{kv(bomba)}</div><div><h3>Motor</h3>{kv(motor)}</div></div>
-<div class="dos"><div><h3>Cables</h3>{kv(cables)}</div><div><h3>Tablero y protecciones</h3>{kv(tablero)}</div></div>''')
+    # ===== 3. BITÁCORA =====
+    por_fecha = {}
+    for b in inf.get("bitacora") or []:
+        if (b.get("a") or "").strip():
+            por_fecha.setdefault(b.get("f") or "", []).append(b["a"].strip().rstrip("."))
+    parr = []
+    for f, acts in por_fecha.items():
+        cuerpo = ". ".join([minus(acts[0])] + [a[:1].upper() + a[1:] for a in acts[1:]])
+        parr.append(f"El {fecha_larga(f)}, {esc(cuerpo)}.")
+    h.append(f'<h2>{sec}. BITÁCORA DE TRABAJOS</h2>' + ("".join(f"<p>{x}</p>" for x in parr) or '<p class="pend">[Completar bitácora de trabajos]</p>'))
+    sec += 1
 
-    # ===== 4. BITÁCORA =====
-    bit = inf.get("bitacora") or []
-    h.append('<h2><span>4</span>Bitácora de trabajos</h2>')
-    h.append('<table class="tabla"><thead><tr><th style="width:22%">Fecha</th><th>Actividad</th></tr></thead><tbody>'
-             + ("".join(f'<tr><td>{fecha_corta(b.get("f"))}</td><td>{esc(b.get("a"))}</td></tr>' for b in bit) or '<tr><td colspan="2">—</td></tr>') + "</tbody></table>")
-
-    # ===== 5. MEDICIONES ELÉCTRICAS =====
-    def cel(v, dec=1):
-        return f'<td class="num">{fmt(v, dec)}</td>'
-    mmax, mv = n("megger_max"), d("megger_v")
+    # ===== 4. PUESTA EN MARCHA / MEDICIONES =====
     def ais(k):
         v = n(k)
         if v is None:
-            return '<td class="num">—</td>'
-        return f'<td class="num">{"&gt; " + fmt(mmax,0) if (mmax and v >= mmax) else fmt(v, 2 if v < 10 else 0)}</td>'
-    h.append(f'''<h2><span>5</span>Mediciones eléctricas</h2>
-<p class="nota">Mediciones en operación, con el equipo a régimen.</p>
-<table class="tabla"><thead><tr><th></th><th class="num">L1-L2 / L1</th><th class="num">L2-L3 / L2</th><th class="num">L3-L1 / L3</th><th class="num">Promedio</th><th class="num">Desbalance</th></tr></thead><tbody>
-<tr><td>Voltaje entre fases (V)</td>{cel(V[0])}{cel(V[1])}{cel(V[2])}{cel(vavg)}<td class="num">{fmt(dv*100 if dv is not None else None)} %</td></tr>
-<tr><td>Voltaje fase-neutro (V)</td>{cel(n("v1n"))}{cel(n("v2n"))}{cel(n("v3n"))}<td class="num">—</td><td class="num">—</td></tr>
-<tr><td>Corriente (A)</td>{cel(I[0])}{cel(I[1])}{cel(I[2])}{cel(iavg)}<td class="num">{fmt(di*100 if di is not None else None)} %</td></tr>
-</tbody></table>
-<div class="dos"><div>{kv([("Potencia activa medida", val("kw_med","kW")), ("Factor de potencia", val("fp")), ("Sentido de giro verificado", val("giro")), ("Frecuencia", val("hz","Hz")), ("Horómetro", val("horometro","h"))])}</div>
-<div><h3>Aislación motor + cable (MΩ){" · prueba a " + esc(mv) + " V" if mv else ""}</h3>
-<table class="tabla"><thead><tr><th class="num">L1-L2</th><th class="num">L2-L3</th><th class="num">L3-L1</th><th class="num">L1-T</th><th class="num">L2-T</th><th class="num">L3-T</th></tr></thead>
-<tbody><tr>{ais("a12")}{ais("a23")}{ais("a31")}{ais("a1t")}{ais("a2t")}{ais("a3t")}</tr></tbody></table>
-<p class="nota">"&gt;" indica lectura sobre la escala del instrumento.</p></div></div>''')
+            return "–"
+        return "∞" if (mmax and v >= mmax) else f"{fmt(v, 2 if v < 10 else 0)} MΩ"
 
-    # ===== 6. PRUEBA DE BOMBEO =====
-    lect = [(t, nv, num(r.get("q")), num(r.get("p"))) for (t, nv), r in zip(prueba, inf.get("prueba", [])) if nv is not None]
-    pozo_kv = [("Profundidad del pozo", val("prof_pozo", "m")), ("Diámetro del pozo", val("diam_pozo", "pulg")), ("Constructor", val("constructor")),
-               ("Nivel estático", val("n_est", "m", 2)), ("Medición de caudal", f'{val("aforo")} · {val("aforo_diam","pulg")}'), ("Aspecto del agua", val("agua"))]
-    res_kv = [("Nivel dinámico final", f"{fmt(nd,2)} m"), ("Abatimiento", f"{fmt(abat,2)} m"), ("Caudal final", f"{fmt(qf,1)} L/s"),
-              ("Caudal específico", f"{fmt(qesp,2)} L/s/m"), ("Presión de descarga", val("p_desc", "bar")), ("Sumergencia", f"{fmt(sumer,1)} m")]
-    filas_l = "".join(f'<tr><td class="num">{t}</td><td class="num">{fmt(nv,2)}</td><td class="num">{fmt(q,1)}</td><td class="num">{fmt(p,1)}</td></tr>' for t, nv, q, p in lect)
-    rec = [(t, nv) for t, nv in recup if nv is not None]
-    filas_r = "".join(f'<tr><td class="num">{t}</td><td class="num">{fmt(nv,2)}</td></tr>' for t, nv in rec)
-    h.append(f'''<h2><span>6</span>Prueba de bombeo</h2>
-<div class="dos"><div><h3>Pozo</h3>{kv(pozo_kv)}</div><div><h3>Resultados</h3>{kv(res_kv)}</div></div>
-<figure><figcaption>Gráfico 1. Descenso del nivel durante la prueba de bombeo</figcaption>{grafico(prueba, "Tiempo de bombeo (min)", nivel_ref=n("n_est"), etiqueta_ref="Nivel estático")}</figure>
-{f'<figure><figcaption>Gráfico 2. Recuperación del nivel después de detener la bomba</figcaption>{grafico(rec, "Tiempo desde la detención (min)", color="#0C1A48", nivel_ref=n("n_est"), etiqueta_ref="Nivel estático")}</figure>' if len(rec) > 1 else ""}
-<div class="dos"><div><h3>Lecturas de descenso</h3><table class="tabla compacta"><thead><tr><th class="num">t (min)</th><th class="num">Nivel (m)</th><th class="num">Q (L/s)</th><th class="num">P (bar)</th></tr></thead><tbody>{filas_l}</tbody></table></div>
-<div>{f'<h3>Lecturas de recuperación</h3><table class="tabla compacta"><thead><tr><th class="num">t (min)</th><th class="num">Nivel (m)</th></tr></thead><tbody>{filas_r}</tbody></table>' if rec else ""}</div></div>''')
+    def tri(filas):
+        return '<table class="tri">' + "".join("<tr>" + "".join(f"<td><span>{a}:</span>{b}</td>" for a, b in fila) + "</tr>" for fila in filas) + "</table>"
 
-    # ===== HALLAZGOS (inspección) =====
-    sec = 7
-    hall = [x for x in (inf.get("hallazgos") or []) if x.get("h")]
-    if es_insp or hall:
-        h.append(f'<h2><span>{sec}</span>Hallazgos</h2><table class="tabla"><thead><tr><th>Hallazgo</th><th style="width:14%">Prioridad</th><th>Acción recomendada</th></tr></thead><tbody>'
-                 + ("".join(f'<tr><td>{esc(x.get("h"))}</td><td>{esc(x.get("p"))}</td><td>{esc(x.get("a"))}</td></tr>' for x in hall) or '<tr><td colspan="3">Sin hallazgos.</td></tr>') + "</tbody></table>")
-        sec += 1
+    vv = lambda k: f"{fmt(V[k],1)} V" if V[k] is not None else "–"
+    ii = lambda x: f"{fmt(x,1)} A" if x is not None else "–"
+    if es_insp:
+        titulo4, intro = "MEDICIONES ELÉCTRICAS", "En la inspección se registraron los siguientes parámetros eléctricos:"
+    else:
+        titulo4 = "PUESTA EN MARCHA"
+        intro = f"La puesta en marcha se efectuó el {fecha_larga(d('fecha'))}" + (f" a las {esc(d('hora'))} h" if d("hora") else "") + ", registrándose los siguientes parámetros eléctricos:"
+    meg = f" (megger a {esc(d('megger_v'))} V)" if d("megger_v") else ""
+    h.append(f'''<h2 class="salto">{sec}. {titulo4}</h2><p>{intro}</p>
+<div class="bloque"><div class="rot">Tensiones:</div>{tri([[("L1-L2", vv("v12")), ("L2-L3", vv("v23")), ("L3-L1", vv("v31"))], [("L1-N", vv("v1n")), ("L2-N", vv("v2n")), ("L3-N", vv("v3n"))]])}</div>
+<div class="bloque"><div class="rot">Resistencia de aislamiento{meg}:</div>{tri([[("L1-L2", ais("a12")), ("L2-L3", ais("a23")), ("L3-L1", ais("a31"))], [("L1-Tierra", ais("a1t")), ("L2-Tierra", ais("a2t")), ("L3-Tierra", ais("a3t"))]])}</div>
+<div class="bloque"><div class="rot">Corrientes:</div>{tri([[("L1", ii(I[0])), ("L2", ii(I[1])), ("L3", ii(I[2]))]])}</div>''')
 
-    # ===== OBSERVACIONES Y RECOMENDACIONES =====
-    recs = [c for c in chequeos if c["estado"] in ("Observación", "No cumple") and c.get("comentario")]
-    h.append(f'<h2><span>{sec}</span>Observaciones y recomendaciones</h2>')
-    if d("obs"):
-        h.append(f'<h3>Observaciones del técnico</h3><p>{esc(d("obs"))}</p>')
-    h.append('<h3>Recomendaciones</h3>' + ('<ul class="recs">' + "".join(f'<li><b>{esc(c["indicador"])} ({esc(c["texto"])}):</b> {esc(c["comentario"])}.</li>' for c in recs) + "</ul>" if recs
-                                          else "<p>No se registran recomendaciones: todos los indicadores están dentro de rango.</p>"))
+    if lect:
+        qtxt = f"Operando a un caudal de {fmt_q(qf)} L/s, se" if qf else "Durante la prueba de bombeo se"
+        filas = "".join(f"<tr><td>{t}</td><td>{fmt(v,2)}</td></tr>" for t, v in lect)
+        h.append(f'''<div class="junto"><p class="antes-tabla">{qtxt} registró la siguiente evolución del nivel dinámico del pozo:</p>
+<table class="niv"><thead><tr><th>Tiempo (min)</th><th>Nivel del agua (m)</th></tr></thead><tbody>{filas}</tbody></table></div>''')
+        gr = grafico(prueba, "Tiempo de bombeo (min)", ref=n("n_est"))
+        if gr:
+            h.append(f'<div class="fig-graf">{gr}<div class="leyenda"><b>Gráfico 1.</b> Evolución del nivel dinámico durante la prueba de bombeo.</div></div>')
+    if len(rec) > 1:
+        filas = "".join(f"<tr><td>{t}</td><td>{fmt(v,2)}</td></tr>" for t, v in rec)
+        h.append(f'''<div class="junto"><p class="antes-tabla">Detenido el equipo, se registró la siguiente recuperación del nivel del pozo:</p>
+<table class="niv"><thead><tr><th>Tiempo (min)</th><th>Nivel del agua (m)</th></tr></thead><tbody>{filas}</tbody></table></div>''')
+
+    if chequeos:
+        filas = "".join(f'<tr><td class="izq">{esc(c["indicador"])}</td><td>{esc(c["texto"])}</td><td>{esc(c["criterio"])}</td><td>{esc(c["estado"])}</td></tr>' for c in chequeos)
+        h.append(f'''<p class="antes-tabla">Con las mediciones anteriores se verificaron los siguientes parámetros de operación:</p>
+<table class="niv verif"><thead><tr><th>Parámetro</th><th>Valor</th><th>Criterio</th><th>Resultado</th></tr></thead><tbody>{filas}</tbody></table>''')
     sec += 1
 
-    # ===== CONCLUSIÓN Y FIRMAS =====
-    concl = {
-        "ok": "El equipo quedó operando correctamente. Todos los indicadores eléctricos e hidráulicos medidos están dentro de los rangos aceptados.",
-        "warn": "El equipo quedó operando. Los indicadores principales están dentro de rango, con las observaciones indicadas en este informe, que se recomienda atender.",
-        "bad": "El equipo presenta indicadores fuera de rango que requieren corrección antes de su operación normal, según lo indicado en este informe.",
-        "na": "El informe tiene datos pendientes; la conclusión se completará al contar con ellos.",
-    }[ecls]
-    h.append(f'''<h2><span>{sec}</span>Conclusión</h2><p class="concl">{esc(concl)}</p>
-<div class="firmas"><div><div class="linea"></div><b>{FIRMA[0]}</b><br>{FIRMA[1]}<br>{FIRMA[2]}</div>
-<div><div class="linea"></div><b>{esc(d("recibe") or "Recepción conforme")}</b><br>{esc(cliente)}<br>Nombre, firma y fecha</div></div>
-</section>''')
+    # ===== HALLAZGOS (inspección) =====
+    hall = [x for x in (inf.get("hallazgos") or []) if (x.get("h") or "").strip()]
+    if es_insp or hall:
+        filas = "".join(f'<tr><td class="izq">{esc(x.get("h"))}</td><td>{esc(x.get("p"))}</td><td class="izq">{esc(x.get("a"))}</td></tr>' for x in hall) or '<tr><td colspan="3">Sin hallazgos.</td></tr>'
+        h.append(f'<h2>{sec}. HALLAZGOS</h2><table class="niv verif"><thead><tr><th>Hallazgo</th><th>Prioridad</th><th>Acción recomendada</th></tr></thead><tbody>{filas}</tbody></table>')
+        sec += 1
+
+    # ===== CONCLUSIÓN =====
+    concl = []
+    if not es_insp:
+        s = "Los resultados de la puesta en marcha permiten verificar el cumplimiento del objetivo del proyecto"
+        qr = n("q_req")
+        if qf and qr:
+            s += f": el sistema entrega el caudal requerido de {fmt_q(qr)} L/s" if qf >= 0.98 * qr else f": el sistema entrega {fmt_q(qf)} L/s, frente a los {fmt_q(qr)} L/s requeridos"
+        if nd is not None and tfin:
+            s += f" y el nivel dinámico se estabiliza a los {fmt(nd,2)} metros a los {tfin} minutos de operación"
+        concl.append(s + ".")
+    for c in chequeos:
+        if c["estado"] in ("Observación", "No cumple") and c.get("comentario"):
+            concl.append(f"Respecto del {esc(minus(c['indicador']))}, que alcanzó un {esc(c['texto'])} (criterio {esc(c['criterio'])}), se recomienda {esc(minus(c['comentario']))}.")
+    if d("obs"):
+        concl.append(esc(d("obs")))
+    h.append(f'<div class="junto"><h2>{sec}. CONCLUSIÓN</h2>' + "".join(f"<p>{x}</p>" for x in concl) +
+             f'<div class="firma"><div class="linea"></div>{FIRMA[0]}<br>{FIRMA[1]}<br>{FIRMA[2]}</div></div></section>')
+    sec += 1
 
     # ===== ANEXO FOTOS =====
-    fotos = [f for f in J.get("fotos", []) if f.get("archivo")]
+    fotos = [(f, P.foto(f["archivo"])) for f in J.get("fotos", []) if f.get("archivo")]
+    fotos = [(f, s) for f, s in fotos if s]
     if fotos:
-        celdas = []
-        for i, f in enumerate(fotos, 1):
-            src = P.foto(f["archivo"])
-            if src:
-                celdas.append(f'<figure class="foto"><img src="{src}" alt=""><figcaption>Figura {i}. {esc(f["descripcion"])}</figcaption></figure>')
-        h.append(f'<section class="pag anexo"><h2><span>A</span>Anexo: registro fotográfico</h2><div class="fotos">{"".join(celdas)}</div></section>')
+        celdas = [f'<td><img src="{s}" alt=""><div class="leyenda"><b>Figura {i}.</b> {esc(f["descripcion"])}</div></td>' for i, (f, s) in enumerate(fotos, 1)]
+        if len(celdas) % 2:
+            celdas.append("<td></td>")
+        filas = ["<tr>" + celdas[i] + celdas[i + 1] + "</tr>" for i in range(0, len(celdas), 2)]
+        h.append(f'<section class="pag"><h2>{sec}. ANEXO: REGISTRO FOTOGRÁFICO</h2><table class="fotos">{"".join(filas)}</table></section>')
 
-    titulo = f'{tipo.title()} – {cliente} – {pozo}'
+    # ===== PLANILLA DE TERRENO =====
+    h.append(planilla(d, prueba_rows, recup, logo, tipo, qf))
+
     css = open(os.path.join(AQUI, "informe.css"), encoding="utf-8").read()
-    cs = lambda x: '"' + str(x).replace("\\", "").replace('"', "'") + '"'
-    css += f"""
-@page{{size:A4;margin:22mm 16mm 20mm 18mm;
-  @top-left{{content:image-set(url("{simbolo}") 3x);vertical-align:bottom;padding-bottom:3mm}}
-  @top-right{{content:{cs(pozo + "  ·  " + cliente)};font:600 8pt Inter,Arial,sans-serif;color:#003F94;vertical-align:bottom;padding-bottom:4mm}}
-  @bottom-left{{content:{cs(EMPRESA)} "\\A" {cs(DIRECCION)};white-space:pre;font:7pt Inter,Arial,sans-serif;color:#5A6275;vertical-align:top;padding-top:3mm}}
-  @bottom-right{{content:"Página " counter(page) " de " counter(pages);font:7.5pt Inter,Arial,sans-serif;color:#5A6275;vertical-align:top;padding-top:3mm}}}}
-@page:first{{margin:0;@top-left{{content:none}}@top-right{{content:none}}@bottom-left{{content:none}}@bottom-right{{content:none}}}}
-"""
-    return f'''<!doctype html><html lang="es-CL"><head><meta charset="utf-8"><title>{esc(titulo)}</title>
-<style>{css}</style></head><body>{"".join(h)}</body></html>'''
+    meta = json.dumps({"pozo": pozo_lugar, "cliente": cliente, "logo": logo}, ensure_ascii=False)
+    return f'''<!doctype html><html lang="es-CL"><head><meta charset="utf-8"><title>{esc(tipo.title())} – {esc(cliente)} – {esc(pozo)}</title>
+<style>{css}</style></head><body><script type="application/json" id="meta">{meta}</script>{"".join(h)}</body></html>'''
+
+
+def planilla(d, prueba_rows, recup, logo, tipo, qf):
+    """Hoja de datos de terreno (equivalente a la planilla Excel), al final del informe."""
+    e = lambda k: esc(d(k)) or "–"
+    rows = [
+        [("Propietario", e("cliente"), 3), ("Fecha", fecha_corta(d("fecha")), 1)],
+        [("Ubicación", esc(", ".join(x for x in [d("sector"), d("comuna"), d("region")] if x)) or "–", 3), ("N° informe", e("n_informe"), 1)],
+        [("Personal responsable", esc(" - ".join(x for x in [d("tecnico1"), d("tecnico2")] if x)) or "–", 5)],
+        [("Bomba sumergible", e("b_marca"), 1), ("Modelo", e("b_modelo"), 1), ("N° serie", e("b_serie"), 1)],
+        [("N° etapas", e("b_etapas"), 1), ("Q diseño (L/s)", e("b_q"), 1), ("H diseño (m)", e("b_h"), 1)],
+        [("Diámetro columna", e("col_diam"), 1), ("Largo columna (m)", e("col_largo"), 1), ("Prof. bomba (m)", e("prof_bomba"), 1)],
+        [("Motor", e("m_marca"), 1), ("Modelo", e("m_modelo"), 1), ("N° serie", e("m_serie"), 1)],
+        [("HP / kW", f'{e("m_hp")} / {e("m_kw")}', 1), ("Tensión (V)", e("m_v"), 1), ("Corriente nominal (A)", e("m_in"), 1)],
+        [("R.P.M.", e("m_rpm"), 1), ("Arranque", e("arranque"), 1), ("Tipo mufa", e("mufa"), 1)],
+        [("Cables", f'{e("cab_lineas")} x {e("cab_largo")} m', 1), ("Sección", e("cab_seccion"), 1), ("Variador", e("vdf"), 1)],
+        [("Voltaje L1-L2", e("v12"), 1), ("L2-L3", e("v23"), 1), ("L3-L1", e("v31"), 1)],
+        [("Voltaje L1-N", e("v1n"), 1), ("L2-N", e("v2n"), 1), ("L3-N", e("v3n"), 1)],
+        [("Amperaje L1", e("i1"), 1), ("L2", e("i2"), 1), ("L3", e("i3"), 1)],
+        [("Aislación L1-L2", e("a12"), 1), ("L2-L3", e("a23"), 1), ("L3-L1", e("a31"), 1)],
+        [("Aislación L1-T", e("a1t"), 1), ("L2-T", e("a2t"), 1), ("L3-T", e("a3t"), 1)],
+        [("Int. automático (A)", e("int_aut"), 1), ("Relé térmico (A)", e("rele_t"), 1), ("Relé asimetría (%)", e("rele_asim"), 1)],
+        [("Temporizador (s)", e("temporizador"), 1), ("Horómetro (h)", e("horometro"), 1), ("Puesta a tierra (Ω)", e("r_tierra"), 1)],
+        [("Prof. pozo (m)", e("prof_pozo"), 1), ("Diámetro pozo", e("diam_pozo"), 1), ("Constructor", e("constructor"), 1)],
+        [("Nivel estático (m)", e("n_est"), 1), ("Caudal final (L/s)", fmt(qf, 1), 1), ("Presión descarga (bar)", e("p_desc"), 1)],
+        [("Aforador", f'{e("aforo")} {esc(d("aforo_diam"))}', 1), ("Coord. UTM", f'{e("huso")} E {e("utm_e")} N {e("utm_n")}', 3)],
+    ]
+    t = "".join("<tr>" + "".join(f'<th>{a}</th><td colspan="{c}">{b}</td>' for a, b, c in r) + "</tr>" for r in rows)
+    rec = {r["t"]: r.get("n") for r in recup}
+    pr = [r for r in prueba_rows if (r.get("n") or "") or r["t"] <= 30]
+    lect = "".join(f'<tr><td>{r["t"]}</td><td>{esc(r.get("n")) or "–"}</td><td>{esc(r.get("q")) or "–"}</td><td>{esc(r.get("p")) or "–"}</td><td>{(esc(rec.get(r["t"])) or "–") if r["t"] in rec else ""}</td></tr>' for r in pr)
+    return f'''<section class="pag planilla">
+<div class="pl-cab"><b>{esc(tipo.upper())}</b><span>Planilla de datos de terreno</span></div>
+<table class="pl">{t}</table>
+<table class="pl pl-prueba"><thead><tr><th>Tiempo (min)</th><th>Nivel (m)</th><th>Caudal (L/s)</th><th>Presión (bar)</th><th>Recuperación nivel (m)</th></tr></thead><tbody>{lect}</tbody></table>
+<table class="pl"><tr><th>Observaciones</th><td class="izq">{e("obs")}</td></tr></table>
+</section>'''
 
 
 if __name__ == "__main__":
