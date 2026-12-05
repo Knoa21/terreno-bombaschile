@@ -1,0 +1,79 @@
+/* Informe Bombas Chile · formato tradicional (como los informes Word) · tamaño carta
+   Encabezado y pie de página: los pone a_pdf.js (plantillas de Chromium). */
+@page{size:Letter;margin:28mm 24mm 30mm 25mm}
+@page:first{margin:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:Calibri,Carlito,Arial,sans-serif;font-weight:400;font-size:10.5pt;line-height:1.55;color:#000}
+p{margin:0 0 9pt;text-align:justify}
+h2{font-family:Calibri,Carlito,Arial,sans-serif;font-weight:700;font-size:10pt;margin:14pt 0 8pt;break-after:avoid}
+section.pag>h2:first-child{margin-top:0}
+.pag{break-before:page}
+.pend{color:#A3222D;font-weight:400}
+.nota{font-size:9pt;color:#444}
+
+/* portada */
+.portada{position:relative;height:279.4mm;width:215.9mm;overflow:hidden;break-after:page}
+.franjas{position:absolute;inset:0;width:100%;height:100%}
+.c-cuerpo{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;text-align:center}
+.c-logo{width:66mm;margin-top:30mm}
+.c-titulo{font-size:26pt;line-height:1.25;margin-top:24mm;max-width:125mm}
+.c-cliente{font-size:18pt;margin-top:22mm}
+.c-pozo{font-size:16pt;margin-top:12mm}
+.c-utm{font-size:11pt;margin-top:auto}
+.c-utm2{font-size:11pt;margin-top:6pt;display:flex;gap:14mm;justify-content:center}
+.c-fecha{font-size:11pt;margin-top:14mm;margin-bottom:38mm}
+
+/* tablas */
+.bloque{margin-bottom:8pt;break-inside:avoid}
+.rot{margin-bottom:2pt}
+.tri{width:100%;border-collapse:collapse;table-layout:fixed}
+.tri td{border:.75pt solid #000;padding:0 5pt;font-size:10pt}
+.tri td span{display:inline-block;min-width:16mm}
+.antes-tabla{margin-top:10pt;margin-bottom:2pt;break-after:avoid}
+.niv{width:100%;border-collapse:collapse;margin-bottom:10pt}
+.niv th{font-weight:400;border:.75pt solid #000;padding:0 5pt;font-size:10pt}
+.niv td{border:.75pt solid #000;text-align:center;padding:0 5pt;font-size:10pt}
+.niv tr{break-inside:avoid}
+.verif td,.verif th{font-size:9.5pt}
+.verif .izq,.pl .izq{text-align:left}
+
+/* gráfico */
+.fig-graf{margin:4pt 0 12pt;break-inside:avoid}
+.graf{width:100%;height:auto;display:block}
+.graf text{font-family:Calibri,Carlito,Arial,sans-serif;font-size:10px;fill:#000}
+.leyenda{font-size:8.5pt;margin-top:3pt;text-align:center}
+.leyenda b{font-family:Calibri,Carlito,Arial,sans-serif;font-weight:700}
+
+/* firma */
+.firma{width:62mm;margin:6pt 0 0 auto;break-before:avoid;text-align:center;font-size:9pt;line-height:1.35;break-inside:avoid}
+.firma .linea{height:18mm;margin-bottom:4pt}
+
+/* fotos */
+.fotos{width:100%;border-collapse:collapse;table-layout:fixed}
+.fotos td{border:0;padding:6pt;vertical-align:top;text-align:center;width:50%}
+.fotos tr{break-inside:avoid}
+.fotos img{width:100%;height:68mm;object-fit:contain;display:block}
+.fotos .leyenda{margin-top:4pt}
+
+/* hoja de datos de terreno (formato de la planilla Excel original; se imprime aparte, sin encabezado ni pie) */
+.hoja{font-family:Calibri,Carlito,Arial,sans-serif;font-size:8.6pt;line-height:1.15;color:#000}
+.h-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:6pt}
+.h-izq{display:flex;align-items:center;gap:4mm;font-size:7.4pt;line-height:1.4}
+.h-izq img{height:11mm;display:block}
+.h-der{text-align:right;font-size:8.6pt;line-height:1.35}
+.h-tit{font-size:13pt}
+.h-pozo{border:1.2pt solid #000;color:#003F94;font-weight:700;text-align:center;width:52mm;margin:1pt 0 5pt auto;font-size:8.6pt}
+.hs,.hp,.ho{width:100%;border-collapse:collapse;border:.8pt solid #000}
+.hp{table-layout:fixed}
+.hs{border-bottom:0}.hp{border-bottom:0}
+.hs td,.hp td,.ho td{padding:.6pt 4pt;white-space:nowrap}
+.hs tr{border-bottom:.5pt solid #000}
+.hs tr.t,.hp tr.t{border-top:.8pt solid #000}
+.l{text-align:right}.izq{text-align:left}.c{text-align:center}.b{font-weight:700}.chico{font-size:7pt}.peq{font-size:7pt;font-weight:700}
+.v{color:#003F94;font-weight:700}
+.hp td{border-left:.5pt solid #000;border-bottom:.5pt solid #000;padding:0 3pt;text-align:center}
+.hp tr.u td{border-bottom:.8pt solid #000}
+.hp td.n{font-weight:700}
+.ho td{vertical-align:top;white-space:normal}
+.ho .firmab{text-align:right;font-weight:700;height:26mm;vertical-align:bottom}
+.hoja{break-inside:avoid}
