@@ -377,7 +377,7 @@ def planilla(d, prueba_rows, recup, logo, tipo, qf):
                      f'<td class="n">{r["t"] if r else ""}</td><td class="v c">{cel(r,"n")}</td></tr>')
     q = esc(fmt_q(qf)) + " L/s" if qf else "-"
     return f'''<div class="hoja">
-<div class="h-cab"><div class="h-izq"><img src="{logo}" alt="Bombas Chile"></div>
+<div class="h-cab"><div class="h-izq"><img src="{logo}" alt="Bombas Chile"><div>VENTA Y SERVICIO DE BOMBAS<br>DE POZO PROFUNDO<br>MONTAJES - ASESORÍAS</div></div>
 <div class="h-der"><div class="h-tit">{esc(tipo.upper())}</div><div class="h-pozo">{esc(d("pozo"))}</div></div></div>
 <table class="hs">{"".join(sup)}</table>
 <table class="hp"><colgroup><col style="width:16%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>

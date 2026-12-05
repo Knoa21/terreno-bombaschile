@@ -58,8 +58,8 @@ section.pag>h2:first-child{margin-top:0}
 /* hoja de datos de terreno (formato de la planilla Excel original; se imprime aparte, sin encabezado ni pie) */
 .hoja{font-family:Calibri,Carlito,Arial,sans-serif;font-size:8.6pt;line-height:1.15;color:#000}
 .h-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:6pt}
-.h-izq{text-align:center;font-size:7.6pt;line-height:1.5}
-.h-izq img{height:15mm;display:block}
+.h-izq{display:flex;align-items:center;gap:4mm;font-size:7.4pt;line-height:1.4}
+.h-izq img{height:11mm;display:block}
 .h-der{text-align:right;font-size:8.6pt;line-height:1.35}
 .h-tit{font-size:13pt}
 .h-pozo{border:1.2pt solid #000;color:#003F94;font-weight:700;text-align:center;width:52mm;margin:1pt 0 5pt auto;font-size:8.6pt}
