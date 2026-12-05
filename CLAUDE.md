@@ -19,6 +19,7 @@ Responsable del proyecto: Benjamín Flández (Subgerente de Ingeniería). Lee `p
 - **Fuente única de campos**: las listas `listas` y `campos` de `planilla/build_planilla.py`. `build.py` las extrae a `app/spec.json`. Si se agrega un campo, se agrega ahí y quedan sincronizadas la planilla y la app.
 - Guardado: `localStorage` (`bch_indice`, `bch_inf_<id>`, `bch_actual`) y fotos en IndexedDB (`bch-terreno`/`fotos`), comprimidas a 1600 px JPEG 0,82.
 - Pestañas: Datos (secciones, obligatorios marcados en rojo, botón GPS → UTM WGS84 con huso), Prueba (cronómetro con aviso sonoro/vibración en cada tiempo, alertas de lectura, gráfico SVG), Fotos (8 fotos sugeridas fijas + adicionales), Notas (bitácora, hallazgos, observaciones), Resultado (chequeos, estado, exportación).
+- Acceso: pantalla de clave al abrir (PBKDF2-SHA256, solo se guarda sal+hash en `src.html`; se recuerda por teléfono en `bch_acceso`). **La clave nunca va al repo.** Cambiarla con `python3 app/cambiar_clave.py` + `build.py`. Es un freno, no seguridad fuerte: los datos igual quedan solo en el teléfono.
 - Exportación: `.zip` (sin compresión, escritor propio) con `datos.json` + `fotos/NN - descripcion.jpg`. Formato `bch-terreno/1`, descrito en `proyecto/FORMATO_DATOS.md`. Ese es el insumo del generador del paso 4.
 
 ## Criterios técnicos (aceptados por Bombas Chile)
