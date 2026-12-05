@@ -188,6 +188,10 @@ campos = [
     ("aforo", "Método de medición del caudal", "", ("list", "lst_aforo"), "", 0),
     ("aforo_diam", "Diámetro del medidor", "pulg", ("listw", "lst_pulg"), "", 0),
     ("p_desc", "Presión de descarga final", "bar", ("decimal", 0, 60), "Opcional. Si no hay manómetro, dejar vacío", 0),
+    ("z_desc", "Altura de la descarga sobre la boca del pozo", "m", ("decimal", -100, 500), "Desnivel hasta el tranque o estanque. Solo si no hay manómetro", 0),
+    ("imp_largo", "Largo de la impulsión hasta la descarga", "m", ("decimal", 0, 20000), "Solo si no hay manómetro", 0),
+    ("imp_diam", "Diámetro de la impulsión", "pulg", ("listw", "lst_pulg"), "Solo si no hay manómetro", 0),
+    ("imp_mat", "Material de la impulsión", "", ("listw", "lst_matcol"), "Solo si no hay manómetro", 0),
     ("agua", "Aspecto del agua", "", ("list", "lst_agua"), "", 0),
     (S, "9. OBSERVACIONES"),
     ("obs", "Observaciones del técnico", "", None, "Texto libre", 0),
@@ -436,7 +440,11 @@ calc = [
     ("Corriente promedio (A)", '=IF(COUNT(i1,i2,i3)<3,"",AVERAGE(i1,i2,i3))', "0.0", "calc_iavg"),
     ("Corriente de referencia para el relé (A)", '=IF(OR(m_in="",arranque=""),"",IF(arranque="Estrella-Triángulo",m_in/SQRT(3),m_in))', "0.0", "calc_iref"),
     ("Aislación mínima (MΩ)", '=IF(COUNT(a12,a23,a31,a1t,a2t,a3t)=0,"",MIN(a12,a23,a31,a1t,a2t,a3t))', "General", "calc_amin"),
-    ("Altura dinámica total estimada (m)", '=IF(OR(p_desc="",calc_nd=""),"",calc_nd+p_desc*10.197)', "0.0", "calc_h"),
+    ("Diámetro de columna (pulg)", '=IF(col_diam="","",IFERROR(VALUE(SUBSTITUTE(col_diam,CHAR(34),"")),""))', "0.0", "calc_dcol"),
+    ("Pérdidas de carga en la columna, Hazen-Williams (m)", '=IF(OR(calc_q="",calc_dcol="",calc_pb=""),"",10.67*IF(col_largo<>"",col_largo,calc_pb)*(calc_q/1000)^1.852/(IFERROR(INDEX({120,120,150,150,140,140},MATCH(col_mat,{"Acero galvanizado","Acero negro","PVC","HDPE","Manguera flexible","Acero inoxidable"},0)),120)^1.852*(calc_dcol*0.0254)^4.87))', "0.0", "calc_hfcol"),
+    ("Diámetro de impulsión (pulg)", '=IF(imp_diam="","",IFERROR(VALUE(SUBSTITUTE(imp_diam,CHAR(34),"")),""))', "0.0", "calc_dimp"),
+    ("Pérdidas de carga en la impulsión, Hazen-Williams (m)", '=IF(OR(calc_q="",calc_dimp="",imp_largo=""),"",10.67*imp_largo*(calc_q/1000)^1.852/(IFERROR(INDEX({120,120,150,150,140,140},MATCH(imp_mat,{"Acero galvanizado","Acero negro","PVC","HDPE","Manguera flexible","Acero inoxidable"},0)),120)^1.852*(calc_dimp*0.0254)^4.87))', "0.0", "calc_hfimp"),
+    ("Altura dinámica total estimada (m)", '=IF(calc_nd="","",IF(p_desc<>"",calc_nd+p_desc*10.197+N(calc_hfcol),IF(z_desc<>"",calc_nd+N(calc_hfcol)+z_desc+N(calc_hfimp),"")))', "0.0", "calc_h"),
     ("Campos obligatorios vacíos", '=SUMPRODUCT((dat_req=1)*(dat_val=""))', "0", "calc_falta"),
 ]
 row = 7
@@ -484,7 +492,7 @@ checks = [
      '=IF(D{r}="Observación","Nivel no estabilizado: extender la prueba o revisar si se movió la válvula","")'),
     ("Altura total estimada / altura de diseño", '=IF(OR(calc_h="",b_h=""),"",calc_h/b_h)', "0%", "85 % a 115 %",
      '=IF(B{r}="","No medido",IF(AND(B{r}>=0.85,B{r}<=1.15),"Cumple","Observación"))',
-     '=IF(D{r}="No medido","Sin presión de descarga no se verifica el punto de operación","No incluye pérdidas en la columna")'),
+     '=IF(D{r}="No medido","Sin presión de descarga ni desnivel hasta la descarga no se verifica el punto de operación","Altura dinámica total "&FIXED(calc_h,1)&" m"&IF(calc_hfcol<>"","; incluye "&FIXED(calc_hfcol,1)&" m de pérdidas en la columna","; falta diámetro de columna para sus pérdidas"))'),
 ]
 for lab, fv, fmt, crit, fe, fc in checks:
     put(row, [lab, fv, crit, fe.format(r=row), fc.format(r=row)], fmt)

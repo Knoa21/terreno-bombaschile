@@ -315,15 +315,35 @@ def generar(ruta, anterior=None):
     # curva de la bomba
     sub += 1
     h.append(f'<h3>{sec}.{sub} Punto de operación de la bomba</h3>')
+    # altura dinámica total: desglose
+    if A["hdin"] is not None:
+        mat = lambda k: (" " + (d(k) if d(k).isupper() else d(k).lower())) if d(k) else ""
+        dia = lambda k: d(k).replace('"', "″")
+        filas_h = [("Nivel dinámico", A["nd"], "con la bomba operando")]
+        if A["modo_h"] == "presion":
+            filas_h.append(("Presión en la boca del pozo", A["p"] * 10.197, f"{fmt(A['p'],1)} bar; ya incluye la impulsión hasta el estanque"))
+        if A["hf_col"] is not None:
+            filas_h.append(("Pérdidas de carga en la columna", A["hf_col"], f"Hazen-Williams, {fmt(n('col_largo') or A['pb'],0)} m de {dia('col_diam')}{mat('col_mat')}"))
+        else:
+            filas_h.append(("Pérdidas de carga en la columna", None, "falta diámetro o largo de la columna"))
+        if A["modo_h"] == "desnivel":
+            filas_h.append(("Desnivel hasta la descarga", A["z"], "altura del tranque o estanque sobre la boca del pozo"))
+            filas_h.append(("Pérdidas de carga en la impulsión", A["hf_imp"], f"Hazen-Williams, {fmt(n('imp_largo'),0)} m de {dia('imp_diam')}{mat('imp_mat')}" if A["hf_imp"] is not None else "falta largo o diámetro de la impulsión"))
+        tr_h = "".join(f'<tr><td class="izq">{a}</td><td>{fmt(b,1) + " m" if b is not None else "–"}</td><td class="izq">{c}</td></tr>' for a, b, c in filas_h)
+        tr_h += f'<tr><td class="izq"><b>Altura dinámica total</b></td><td><b>{fmt(A["hdin"],1)} m</b></td><td class="izq">diseño: {fmt(n("b_h"),1)} m</td></tr>' if n("b_h") else f'<tr><td class="izq"><b>Altura dinámica total</b></td><td><b>{fmt(A["hdin"],1)} m</b></td><td></td></tr>'
+        h.append(f'''<div class="junto"><p class="antes-tabla">La altura dinámica total que entrega la bomba se estimó como sigue:</p>
+<table class="niv verif"><colgroup><col style="width:34%"><col style="width:12%"><col></colgroup><tr><th>Componente</th><th>Valor</th><th>Comentario</th></tr>{tr_h}</table></div>''')
+    else:
+        h.append('<p class="pend">[Sin presión de descarga ni desnivel hasta la descarga no se puede estimar la altura dinámica total.]</p>')
     gcur, fh = AN.grafico_curva(A["curva"], A["qf"], A["hdin"], n("b_q"), n("b_h"))
     if gcur:
         ngraf += 1
         t_ = ""
         if A["qf"] and A["hdin"]:
             hc = fh(A["qf"])
-            t_ = (f"Con {fmt(A['qf'],1)} L/s y una altura estimada de {fmt(A['hdin'],1)} m (nivel dinámico más presión de descarga), "
-                  f"el punto de operación queda {'sobre' if A['hdin'] >= hc else 'bajo'} la curva del fabricante, que para ese caudal indica {fmt(hc,1)} m "
-                  f"({fmt(abs(A['hdin']/hc-1)*100,0)} % de diferencia). La altura estimada no incluye las pérdidas en la columna, por lo que la altura real entregada por la bomba es algo mayor.")
+            t_ = (f"Con {fmt(A['qf'],1)} L/s y {fmt(A['hdin'],1)} m de altura dinámica total, el punto de operación queda "
+                  f"{'sobre' if A['hdin'] >= hc else 'bajo'} la curva del fabricante, que para ese caudal indica {fmt(hc,1)} m "
+                  f"({fmt(abs(A['hdin']/hc-1)*100,0)} % de diferencia).")
         h.append(f'<p>{t_}</p><div class="fig-graf">{gcur}<div class="leyenda"><b>Gráfico {ngraf}.</b> Curva caudal-altura del fabricante con el punto de diseño y el punto de operación medido.</div></div>')
     else:
         h.append('<p class="pend">[No se ingresó la curva del fabricante (mínimo 3 puntos caudal-altura), por lo que no se grafica el punto de operación.]</p>')

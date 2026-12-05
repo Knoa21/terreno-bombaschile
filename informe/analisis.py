@@ -19,13 +19,52 @@ def _paso(rango, objetivo=6):
     return 1000
 
 
+# Hazen-Williams: C según material (tubería en uso) y diámetro interior ≈ diámetro nominal
+C_HW = {"Acero galvanizado": 120, "Acero negro": 120, "PVC": 150, "HDPE": 150, "Manguera flexible": 140, "Acero inoxidable": 140}
+
+
+def pulg(s):
+    """'8\"' -> 8.0 ; '2 1/2\"' -> 2.5"""
+    t = str(s or "").replace('"', "").replace("″", "").replace(",", ".").strip()
+    if not t:
+        return None
+    try:
+        partes = t.split()
+        v = float(partes[0])
+        if len(partes) > 1 and "/" in partes[1]:
+            a, b = partes[1].split("/")
+            v += float(a) / float(b)
+        return v
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def perdida_hw(q_ls, d_pulg, largo, material):
+    """Pérdida de carga por fricción (m) con Hazen-Williams."""
+    if not (q_ls and d_pulg and largo):
+        return None
+    c = C_HW.get(material, 120)
+    return 10.67 * largo * (q_ls / 1000) ** 1.852 / (c ** 1.852 * (d_pulg * 0.0254) ** 4.87)
+
+
 # ---------------------------------------------------------------- cálculos
 def calcular(d, n, res, chequeos):
     """Devuelve un dict con los valores de análisis (None si falta algún dato)."""
     nd, qf = res.get("nivel_dinamico_final"), res.get("caudal_final")
     abat, qesp = res.get("abatimiento"), res.get("caudal_especifico")
     p = n("p_desc")
-    hdin = nd + p * 10.197 if (nd is not None and p is not None) else None
+    pb = n("prof_bomba") if n("prof_bomba") is not None else n("col_largo")
+    # altura dinámica total = nivel dinámico + pérdidas en la columna + (presión en la boca del pozo, que ya incluye
+    # la impulsión hasta el tranque o estanque) o, sin manómetro, + desnivel hasta la descarga + pérdidas en la impulsión
+    hf_col = perdida_hw(qf, pulg(d("col_diam")), n("col_largo") or pb, d("col_mat"))
+    hf_imp = perdida_hw(qf, pulg(d("imp_diam")), n("imp_largo"), d("imp_mat"))
+    z = n("z_desc")
+    if nd is not None and p is not None:
+        hdin, modo_h = nd + p * 10.197 + (hf_col or 0), "presion"
+    elif nd is not None and z is not None:
+        hdin, modo_h = nd + (hf_col or 0) + z + (hf_imp or 0), "desnivel"
+    else:
+        hdin, modo_h = None, None
     V = [n(k) for k in ("v12", "v23", "v31")]
     I = [n(k) for k in ("i1", "i2", "i3")]
     vavg = sum(V) / 3 if all(x is not None for x in V) else None
@@ -40,9 +79,8 @@ def calcular(d, n, res, chequeos):
     horas = n("horas_dia")
     kwh_mes = pel * horas * 30 if (pel and horas) else None
     costo = kwh_mes * n("tarifa") if (kwh_mes and n("tarifa")) else None
-    pb = n("prof_bomba") if n("prof_bomba") is not None else n("col_largo")
     curva = sorted((n(f"curva_q{i}"), n(f"curva_h{i}")) for i in range(1, 6) if n(f"curva_q{i}") is not None and n(f"curva_h{i}") is not None)
-    return dict(nd=nd, qf=qf, abat=abat, qesp=qesp, p=p, hdin=hdin, V=V, I=I, vavg=vavg, iavg=iavg, fp=fp, pel=pel,
+    return dict(nd=nd, qf=qf, abat=abat, qesp=qesp, p=p, hdin=hdin, hf_col=hf_col, hf_imp=hf_imp, z=z, modo_h=modo_h, V=V, I=I, vavg=vavg, iavg=iavg, fp=fp, pel=pel,
                 pel_medida=bool(n("kw_med")), phid=phid, efic=efic, carga=carga, kwh_m3=kwh_m3, kwh_mes=kwh_mes, costo=costo,
                 horas=horas, pb=pb, curva=curva, n_est=n("n_est"), prof_pozo=n("prof_pozo"), sumer_min=n("sumer_min"),
                 diam_pozo=d("diam_pozo").replace('"', "").strip(), col_diam=d("col_diam").replace('"', "").strip())
