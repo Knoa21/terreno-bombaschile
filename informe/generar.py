@@ -3,10 +3,13 @@
 tablas simples, registro fotográfico y planilla de terreno al final), desde el paquete que exporta
 la app de terreno (formato bch-terreno/1).
 
-Uso:  python3 informe/generar.py <carpeta o .zip del paquete> [salida.html]
+Uso:  python3 informe/generar.py <carpeta o .zip del paquete> [salida.html] [--anterior <paquete del informe anterior del mismo pozo>]
 Luego: node informe/a_pdf.js salida.html salida.pdf
 """
 import base64, html, json, math, os, sys, zipfile, datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import analisis as AN
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
@@ -139,7 +142,7 @@ def grafico(puntos, titulo_x, ancho=600, alto=210, ref=None):
 
 
 # ---------- armado ----------
-def generar(ruta):
+def generar(ruta, anterior=None):
     P = Paquete(ruta)
     J = P.j
     inf, res = J["informe"], J["resultados"]
@@ -273,19 +276,86 @@ def generar(ruta):
         filas = "".join(f"<tr><td>{t}</td><td>{fmt(v,2)}</td></tr>" for t, v in lect)
         h.append(f'''<div class="junto"><p class="antes-tabla">{qtxt} registró la siguiente evolución del nivel dinámico del pozo:</p>
 <table class="niv"><thead><tr><th>Tiempo (min)</th><th>Nivel del agua (m)</th></tr></thead><tbody>{filas}</tbody></table></div>''')
-        gr = grafico(prueba, "Tiempo de bombeo (min)", ref=n("n_est"))
-        if gr:
-            h.append(f'<div class="fig-graf">{gr}<div class="leyenda"><b>Gráfico 1.</b> Evolución del nivel dinámico durante la prueba de bombeo.</div></div>')
+        A0 = AN.calcular(d, n, res, chequeos)
+        if A0["abat"] is not None:
+            t_ = f"El nivel bajó desde {fmt(A0['n_est'],2)} m hasta {fmt(nd,2)} m, con un abatimiento de {fmt(A0['abat'],2)} m"
+            t_ += f", lo que da un caudal específico de {fmt(A0['qesp'],2)} L/s por metro de abatimiento." if A0["qesp"] else "."
+            h.append(f"<p>{t_}</p>")
     if len(rec) > 1:
         filas = "".join(f"<tr><td>{t}</td><td>{fmt(v,2)}</td></tr>" for t, v in rec)
         h.append(f'''<div class="junto"><p class="antes-tabla">Detenido el equipo, se registró la siguiente recuperación del nivel del pozo:</p>
 <table class="niv"><thead><tr><th>Tiempo (min)</th><th>Nivel del agua (m)</th></tr></thead><tbody>{filas}</tbody></table></div>''')
 
-    if chequeos:
-        filas = "".join(f'<tr><td class="izq">{esc(sin_par(c["indicador"]))}</td><td>{esc(c["texto"])}</td><td>{esc(sin_par(c["criterio"]))}</td><td>{esc(c["estado"])}</td></tr>' for c in chequeos)
-        h.append(f'''<p class="antes-tabla">Con las mediciones anteriores se verificaron los siguientes parámetros de operación:</p>
-<table class="niv verif"><thead><tr><th>Parámetro</th><th>Valor</th><th>Criterio</th><th>Resultado</th></tr></thead><tbody>{filas}</tbody></table>''')
+    A = AN.calcular(d, n, res, chequeos)
+    ngraf = 0
+    gr = AN.grafico_niveles(prueba, rec, A["n_est"], A["pb"])
+    if gr:
+        ngraf += 1
+        h.append(f'<div class="fig-graf">{gr}<div class="leyenda"><b>Gráfico {ngraf}.</b> Nivel del agua durante la prueba de bombeo y la recuperación posterior.</div></div>')
     sec += 1
+
+    # ===== ANÁLISIS DEL SISTEMA (v1.1) =====
+    h.append(f'<h2 class="salto">{sec}. ANÁLISIS DEL SISTEMA</h2>')
+    sub = 0
+    # esquema del pozo
+    sub += 1
+    ngraf += 1
+    sumer = (A["pb"] - A["nd"]) if (A["pb"] is not None and A["nd"] is not None) else None
+    txt = []
+    if sumer is not None:
+        txt.append(f"Con el equipo operando, la bomba queda {fmt(sumer,1)} m bajo el nivel dinámico" + (f", sobre la sumergencia mínima de {fmt(A['sumer_min'],1)} m indicada por el fabricante." if A["sumer_min"] else "."))
+    if A["prof_pozo"] and A["pb"] is not None:
+        txt.append(f"La bomba está instalada a {fmt(A['pb'],1)} m, quedando {fmt(A['prof_pozo']-A['pb'],1)} m sobre el fondo del pozo.")
+    h.append(f'''<h3>{sec}.{sub} Esquema del pozo</h3>
+<div class="esq"><div class="fig-graf">{AN.esquema_pozo(A)}<div class="leyenda"><b>Gráfico {ngraf}.</b> Esquema del pozo en operación (a escala).</div></div><div>{"".join(f"<p>{x}</p>" for x in txt)}</div></div>''')
+    # curva de la bomba
+    sub += 1
+    h.append(f'<h3>{sec}.{sub} Punto de operación de la bomba</h3>')
+    gcur, fh = AN.grafico_curva(A["curva"], A["qf"], A["hdin"], n("b_q"), n("b_h"))
+    if gcur:
+        ngraf += 1
+        t_ = ""
+        if A["qf"] and A["hdin"]:
+            hc = fh(A["qf"])
+            t_ = (f"Con {fmt(A['qf'],1)} L/s y una altura estimada de {fmt(A['hdin'],1)} m (nivel dinámico más presión de descarga), "
+                  f"el punto de operación queda {'sobre' if A['hdin'] >= hc else 'bajo'} la curva del fabricante, que para ese caudal indica {fmt(hc,1)} m "
+                  f"({fmt(abs(A['hdin']/hc-1)*100,0)} % de diferencia). La altura estimada no incluye las pérdidas en la columna, por lo que la altura real entregada por la bomba es algo mayor.")
+        h.append(f'<p>{t_}</p><div class="fig-graf">{gcur}<div class="leyenda"><b>Gráfico {ngraf}.</b> Curva caudal-altura del fabricante con el punto de diseño y el punto de operación medido.</div></div>')
+    else:
+        h.append('<p class="pend">[No se ingresó la curva del fabricante (mínimo 3 puntos caudal-altura), por lo que no se grafica el punto de operación.]</p>')
+    # mediciones por fase
+    sub += 1
+    gv = AN.barras_fase("Voltaje entre fases (V)", ["L1-L2", "L2-L3", "L3-L1"], A["V"], n("m_v"), "V")
+    gi = AN.barras_fase("Corriente por fase (A)", ["L1", "L2", "L3"], A["I"], n("m_in"), "A")
+    if gv or gi:
+        ngraf += 1
+        h.append(f'''<h3>{sec}.{sub} Mediciones por fase</h3>
+<div class="fig-graf"><div class="dos-g">{gv}{gi}</div><div class="leyenda"><b>Gráfico {ngraf}.</b> Voltajes y corrientes medidos por fase, comparados con los valores nominales del motor.</div></div>''')
+    # potencia, eficiencia y consumo
+    sub += 1
+    filas = [
+        ("Potencia eléctrica absorbida", f"{fmt(A['pel'],1)} kW" if A["pel"] else "–", "medida con analizador" if A["pel_medida"] else ("√3 · V · I · cos φ" if A["pel"] else "falta factor de potencia")),
+        ("Potencia hidráulica entregada", f"{fmt(A['phid'],1)} kW" if A["phid"] else "–", "ρ · g · Q · H" if A["phid"] else "falta presión de descarga"),
+        ("Eficiencia del conjunto motobomba", f"{fmt(A['efic']*100,0)} %" if A["efic"] else "–", AN.nota_eficiencia(A["efic"])),
+        ("Carga del motor (corriente / nominal)", f"{fmt(A['carga']*100,0)} %" if A["carga"] else "–", ("sobre la corriente nominal" if A["carga"] and A["carga"] > 1 else "dentro de la corriente nominal") if A["carga"] else ""),
+        ("Energía por m³ bombeado", f"{fmt(A['kwh_m3'],3)} kWh/m³" if A["kwh_m3"] else "–", ""),
+        ("Consumo mensual estimado", f"{fmt(A['kwh_mes'],0)} kWh" if A["kwh_mes"] else "–", f"{fmt(A['horas'],0)} h/día, 30 días" if A["kwh_mes"] else "falta horas de operación"),
+        ("Costo mensual estimado", f"$ {fmt(A['costo'],0)}" if A["costo"] else "–", f"tarifa $ {esc(d('tarifa'))}/kWh" if A["costo"] else "falta tarifa eléctrica"),
+    ]
+    h.append(f'''<div class="junto"><h3>{sec}.{sub} Potencia, eficiencia y consumo</h3>
+<table class="niv verif"><thead><tr><th>Indicador</th><th>Valor</th><th>Comentario</th></tr></thead><tbody>{"".join(f'<tr><td class="izq">{a}</td><td>{b}</td><td class="izq">{c}</td></tr>' for a, b, c in filas)}</tbody></table></div>''')
+    # parámetros verificados
+    if chequeos:
+        sub += 1
+        filas = "".join(f'<tr><td class="izq">{esc(sin_par(c["indicador"]))}</td><td>{esc(c["texto"])}</td><td>{esc(sin_par(c["criterio"]))}</td><td>{esc(c["estado"])}</td></tr>' for c in chequeos)
+        h.append(f'''<div class="junto"><h3>{sec}.{sub} Parámetros verificados</h3>
+<table class="niv verif"><thead><tr><th>Parámetro</th><th>Valor</th><th>Criterio</th><th>Resultado</th></tr></thead><tbody>{filas}</tbody></table></div>''')
+    sec += 1
+
+    # ===== HISTORIAL DEL POZO (v1.1) =====
+    if anterior:
+        h.append(historial(sec, anterior, d, n, res, A))
+        sec += 1
 
     # ===== HALLAZGOS (inspección) =====
     hall = [x for x in (inf.get("hallazgos") or []) if (x.get("h") or "").strip()]
@@ -309,6 +379,7 @@ def generar(ruta):
             concl.append(f"Respecto del {esc(minus(sin_par(c['indicador'])))}, que alcanzó un {esc(c['texto'])}, con un criterio de {esc(sin_par(c['criterio']))}, se recomienda {esc(minus(c['comentario']))}.")
     if d("obs"):
         concl.append(esc(d("obs")))
+    concl.append("<b>Próxima mantención:</b> " + esc(AN.mantencion(chequeos, A, d)))
     h.append(f'<div class="junto"><h2>{sec}. CONCLUSIÓN</h2>' + "".join(f"<p>{x}</p>" for x in concl) +
              f'<div class="firma"><div class="linea"></div>{esc(d("ingeniero")) or '<span class="pend">[Ingeniero a cargo]</span>'}<br>Departamento de Ingeniería<br>Bombas Chile SpA</div></div></section>')
     sec += 1
@@ -330,6 +401,51 @@ def generar(ruta):
     meta = json.dumps({"pozo": pozo_lugar, "cliente": cliente, "logo": logo}, ensure_ascii=False)
     return f'''<!doctype html><html lang="es-CL"><head><meta charset="utf-8"><title>{esc(tipo.title())} – {esc(cliente)} – {esc(pozo)}</title>
 <style>{css}</style></head><body><script type="application/json" id="meta">{meta}</script>{"".join(h)}<template id="hoja">{hoja}</template></body></html>'''
+
+
+def historial(sec, ruta_ant, d, n, res, A):
+    """Compara con el informe anterior del mismo pozo (otro paquete .zip o carpeta de la app)."""
+    Jp = Paquete(ruta_ant).j
+    Dp, Rp = Jp["informe"]["datos"], Jp["resultados"]
+    dp = lambda k: (str(Dp.get(k)).strip() if Dp.get(k) not in (None, "") else "")
+    np_ = lambda k: num(Dp.get(k))
+    Ap = AN.calcular(dp, np_, Rp, Rp.get("chequeos", []))
+    amin = lambda nn: min([x for x in (nn(k) for k in ("a12", "a23", "a31", "a1t", "a2t", "a3t")) if x is not None] or [None]) if any(nn(k) is not None for k in ("a12", "a23", "a31", "a1t", "a2t", "a3t")) else None
+    def desb(I):
+        if any(x is None for x in I): return None
+        m = sum(I) / 3
+        return max(abs(x - m) for x in I) / m
+    filas = [
+        ("Nivel estático (m)", Ap["n_est"], A["n_est"], 2, "m"),
+        ("Nivel dinámico (m)", Ap["nd"], A["nd"], 2, "m"),
+        ("Caudal (L/s)", Ap["qf"], A["qf"], 1, "L/s"),
+        ("Caudal específico (L/s/m)", Ap["qesp"], A["qesp"], 2, "%"),
+        ("Corriente promedio (A)", Ap["iavg"], A["iavg"], 1, "%"),
+        ("Desbalance de corriente (%)", (desb(Ap["I"]) or 0) * 100 if desb(Ap["I"]) is not None else None, (desb(A["I"]) or 0) * 100 if desb(A["I"]) is not None else None, 1, "pp"),
+        ("Aislación mínima (MΩ)", amin(np_), amin(n), 0, "%"),
+    ]
+    def var(a, b, modo):
+        if a is None or b is None: return "–"
+        if modo in ("m", "L/s", "pp"):
+            dlt = b - a
+            return ("+" if dlt >= 0 else "−") + fmt(abs(dlt), 2 if modo == "m" else 1) + (" m" if modo == "m" else " L/s" if modo == "L/s" else " pp")
+        if a == 0: return "–"
+        dlt = (b / a - 1) * 100
+        return ("+" if dlt >= 0 else "−") + fmt(abs(dlt), 0) + " %"
+    tr = "".join(f'<tr><td class="izq">{nom}</td><td>{fmt(a, dec)}</td><td>{fmt(b, dec)}</td><td>{var(a, b, modo)}</td></tr>' for nom, a, b, dec, modo in filas)
+    coment = []
+    if Ap["n_est"] is not None and A["n_est"] is not None and abs(A["n_est"] - Ap["n_est"]) >= 0.5:
+        coment.append(f"El nivel estático {'bajó' if A['n_est'] > Ap['n_est'] else 'subió'} {fmt(abs(A['n_est']-Ap['n_est']),2)} m respecto de la medición anterior.")
+    if Ap["qesp"] and A["qesp"] and A["qesp"] < Ap["qesp"] * 0.9:
+        coment.append(f"El caudal específico disminuyó {fmt((1-A['qesp']/Ap['qesp'])*100,0)} %, lo que puede indicar colmatación del pozo o desgaste de la bomba.")
+    a0, a1 = amin(np_), amin(n)
+    if a0 and a1 and a1 < a0 * 0.5:
+        coment.append("La aislación bajó a menos de la mitad del valor anterior; se recomienda seguimiento cercano.")
+    if not coment:
+        coment.append("No se observan cambios relevantes respecto de la medición anterior.")
+    return (f'<div class="junto"><h2>{sec}. HISTORIAL DEL POZO</h2><p>Comparación con el informe anterior del mismo pozo, de fecha {fecha_larga(dp("fecha"))}:</p>'
+            f'<table class="niv verif"><thead><tr><th>Parámetro</th><th>Anterior ({fecha_corta(dp("fecha"))})</th><th>Actual ({fecha_corta(d("fecha"))})</th><th>Variación</th></tr></thead><tbody>{tr}</tbody></table>'
+            + "".join(f"<p>{c}</p>" for c in coment) + "</div>")
 
 
 def planilla(d, prueba_rows, recup, logo, tipo, qf):
@@ -390,9 +506,13 @@ def planilla(d, prueba_rows, recup, logo, tipo, qf):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
+    args = sys.argv[1:]
+    ant = None
+    if "--anterior" in args:
+        i = args.index("--anterior"); ant = args[i + 1]; del args[i:i + 2]
+    if not args:
         sys.exit(__doc__)
-    salida = sys.argv[2] if len(sys.argv) > 2 else "informe.html"
+    salida = args[1] if len(args) > 1 else "informe.html"
     with open(salida, "w", encoding="utf-8") as f:
-        f.write(generar(sys.argv[1]))
+        f.write(generar(args[0], ant))
     print("Listo:", salida)
