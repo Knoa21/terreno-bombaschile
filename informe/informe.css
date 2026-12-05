@@ -14,13 +14,13 @@ section.pag>h2:first-child{margin-top:0}
 /* portada */
 .portada{position:relative;height:279.4mm;width:215.9mm;overflow:hidden;break-after:page}
 .franjas{position:absolute;inset:0;width:100%;height:100%}
-.c-cuerpo{position:absolute;left:0;top:0;width:150mm;margin-left:18mm;height:100%;display:flex;flex-direction:column;align-items:center;text-align:center}
+.c-cuerpo{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;text-align:center}
 .c-logo{width:66mm;margin-top:30mm}
 .c-titulo{font-size:26pt;line-height:1.25;margin-top:24mm;max-width:125mm}
 .c-cliente{font-size:18pt;margin-top:22mm}
 .c-pozo{font-size:16pt;margin-top:12mm}
 .c-utm{font-size:11pt;margin-top:auto}
-.c-utm2{font-size:11pt;margin-top:6pt;display:flex;gap:14mm}
+.c-utm2{font-size:11pt;margin-top:6pt;display:flex;gap:14mm;justify-content:center}
 .c-fecha{font-size:11pt;margin-top:14mm;margin-bottom:38mm}
 
 /* tablas */

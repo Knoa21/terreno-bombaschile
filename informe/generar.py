@@ -171,8 +171,8 @@ def generar(ruta):
 <div class="c-utm2"><span>E: {fmt(n("utm_e"),0)}m</span><span>N: {fmt(n("utm_n"),0)}m</span></div>'''
     h.append(f'''<section class="portada">
 <svg class="franjas" viewBox="0 0 216 279" preserveAspectRatio="none">
-  <polygon points="118,0 216,0 216,118" fill="#DDE3F0"/><polygon points="150,0 216,0 216,92" fill="#003F94"/>
-  <polygon points="0,150 0,279 70,279" fill="#DDE3F0"/><polygon points="0,190 0,279 40,279" fill="#003F94"/>
+  <polygon points="126,0 216,0 216,126" fill="#DDE3F0"/><polygon points="158,0 216,0 216,81" fill="#003F94"/>
+  <polygon points="90,279 0,279 0,153" fill="#DDE3F0"/><polygon points="58,279 0,279 0,198" fill="#003F94"/>
 </svg>
 <div class="c-cuerpo">
   <img class="c-logo" src="{logo}" alt="Bombas Chile">
