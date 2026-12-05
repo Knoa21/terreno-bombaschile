@@ -56,10 +56,10 @@ section.pag>h2:first-child{margin-top:0}
 .fotos .leyenda{margin-top:4pt}
 
 /* hoja de datos de terreno (formato de la planilla Excel original; se imprime aparte, sin encabezado ni pie) */
-.hoja{font-family:Calibri,Carlito,Arial,sans-serif;font-size:9pt;line-height:1.2;color:#000}
-.h-cab{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4pt}
+.hoja{font-family:Calibri,Carlito,Arial,sans-serif;font-size:8.6pt;line-height:1.15;color:#000}
+.h-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:6pt}
 .h-izq{text-align:center;font-size:7.6pt;line-height:1.5}
-.h-izq img{height:12mm;display:block;margin:0 auto 2pt}
+.h-izq img{height:15mm;display:block}
 .h-der{text-align:right;font-size:8.6pt;line-height:1.35}
 .h-tit{font-size:13pt}
 .h-pozo{border:1.2pt solid #000;color:#003F94;font-weight:700;text-align:center;width:52mm;margin:1pt 0 5pt auto;font-size:8.6pt}
@@ -74,4 +74,5 @@ section.pag>h2:first-child{margin-top:0}
 .hp tr.u td{border-bottom:.8pt solid #000}
 .hp td.n{font-weight:700}
 .ho td{vertical-align:top;white-space:normal}
-.ho .firmab{text-align:right;font-weight:700;height:12mm;vertical-align:bottom}
+.ho .firmab{text-align:right;font-weight:700;height:26mm;vertical-align:bottom}
+.hoja{break-inside:avoid}

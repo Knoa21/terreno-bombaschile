@@ -44,7 +44,7 @@ const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     document.head.innerHTML = "<meta charset='utf-8'><style>" + css + "@page{size:Letter;margin:10mm 14mm}@page:first{margin:10mm 14mm}</style>";
     document.body.innerHTML = t.innerHTML; return true;
   });
-  if (tieneHoja) await p.pdf({path: hoja, format: "Letter", preferCSSPageSize: true, printBackground: true, pageRanges: "1"});
+  if (tieneHoja) await p.pdf({path: hoja, format: "Letter", preferCSSPageSize: true, printBackground: true});
   await b.close();
 
   // reemplazar la página 1 (portada) por la versión sin encabezado ni pie
@@ -55,7 +55,10 @@ c = PdfReader(sys.argv[1]); po = PdfReader(sys.argv[2]); w = PdfWriter()
 w.add_page(po.pages[0])
 for pg in c.pages[1:]: w.add_page(pg)
 import os
-if os.path.exists(sys.argv[5]): w.add_page(PdfReader(sys.argv[5]).pages[0])
+if os.path.exists(sys.argv[5]):
+    hj = PdfReader(sys.argv[5])
+    if len(hj.pages) > 1: print("AVISO: la hoja de datos ocupa", len(hj.pages), "páginas", file=sys.stderr)
+    for pg in hj.pages: w.add_page(pg)
 w.add_metadata({"/Title": sys.argv[4], "/Author": "Bombas Chile SpA"})
 w.write(sys.argv[3])`, cuerpo, portada, out, meta.cliente + " – " + meta.pozo, hoja]);
   fs.rmSync(tmp, {recursive: true, force: true});
