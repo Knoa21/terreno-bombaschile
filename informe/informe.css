@@ -46,7 +46,7 @@ section.pag>h2:first-child{margin-top:0}
 
 /* firma */
 .firma{width:62mm;margin:6pt 0 0 auto;break-before:avoid;text-align:center;font-size:9pt;line-height:1.35;break-inside:avoid}
-.firma .linea{height:18mm;border-bottom:.75pt solid #000;margin-bottom:4pt}
+.firma .linea{height:18mm;margin-bottom:4pt}
 
 /* fotos */
 .fotos{width:100%;border-collapse:collapse;table-layout:fixed}

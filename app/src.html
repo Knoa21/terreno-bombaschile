@@ -289,9 +289,9 @@ function calcular(){
     checks.push({n:"Aislación mínima (motor + cable)", v:amin, f: amin == null ? "—" : (mx != null && amin >= mx ? "> " + fmt(mx,0) : fmt(amin, amin < 10 ? 2 : 0)) + " MΩ", crit:"≥ 2 MΩ (Franklin AIM)",
       e: amin == null ? "Falta dato" : amin >= 2 ? "Cumple" : amin >= .5 ? "Observación" : "No cumple",
       c: amin == null ? "" : amin < .5 ? "Aislación dañada: no energizar" : (mx != null && amin >= mx) ? "Sobre la escala del instrumento" + (mv ? " (prueba a " + mv + " V)" : "") : ""}); }
-  { const v = (pb != null && nd != null) ? pb - nd : null;
-    checks.push({n:"Sumergencia (bomba − nivel dinámico)", v, f: v == null ? "—" : fmt(v) + " m", crit:"≥ 5 m (ver fabricante)", e: v == null ? "Falta dato" : v >= 5 ? "Cumple" : v >= 3 ? "Observación" : "No cumple",
-      c: N("prof_bomba") == null && v != null ? "Calculada con el largo de columna (aproximada)" : ""}); }
+  { const v = (pb != null && nd != null) ? pb - nd : null; const smin = N("sumer_min") != null ? N("sumer_min") : 5;
+    const cs = [N("sumer_min") == null ? "Sin dato del fabricante: se usa 5 m." : "", N("prof_bomba") == null && v != null ? "Calculada con el largo de columna (aproximada)." : ""].filter(Boolean).join(" ");
+    checks.push({n:"Sumergencia (bomba − nivel dinámico)", v, f: v == null ? "—" : fmt(v) + " m", crit:"≥ " + fmt(smin, smin % 1 ? 1 : 0) + " m", e: v == null ? "Falta dato" : v >= smin ? "Cumple" : v >= smin - 2 ? "Observación" : "No cumple", c: cs}); }
   checks.push({n:"Estabilización del nivel (últimas 3 lecturas)", v:vari, f: vari == null ? "—" : fmt(vari,2) + " m", crit:"≤ 0,30 m", e: vari == null ? "Falta dato" : vari <= .3 ? "Cumple" : "Observación",
     c: vari != null && vari > .3 ? "Nivel no estabilizado: extender la prueba o revisar si se movió la válvula" : ""});
   { const hd = N("b_h"); const v = (hdin != null && hd) ? hdin/hd : null;
@@ -760,7 +760,7 @@ function renderInformes(v){
 /* ---------- ejemplo inicial ---------- */
 function ejemplo(){
   const inf = nuevoInforme();
-  Object.assign(inf.datos, {tipo:"INFORME DE PUESTA EN MARCHA", fecha:"2026-12-01", objetivo:"Instalación nueva", cliente:"EJEMPLO · Cliente de prueba", pozo:"Pozo de prueba", comuna:"Talca", region:"Maule", tecnico1:"Técnico de ejemplo",
+  Object.assign(inf.datos, {tipo:"INFORME DE PUESTA EN MARCHA", fecha:"2026-12-01", objetivo:"Instalación nueva", cliente:"EJEMPLO · Cliente de prueba", pozo:"Pozo de prueba", comuna:"Talca", region:"Maule", tecnico1:"Técnico de ejemplo", ingeniero:"Ingeniero de ejemplo",
     b_marca:"KSB", b_modelo:"UPA 300 94/1", b_serie:"EJEMPLO-0001", b_etapas:"1", b_q:"102", b_h:"31,46", col_diam:'8"', col_largo:"58",
     m_marca:"KSB", m_modelo:"UMA S 45/21", m_serie:"EJEMPLO-0002", m_hp:"60", m_kw:"45", m_rpm:"2894", m_v:"380", m_in:"93,7", arranque:"Estrella-Triángulo",
     cab_lineas:"2", cab_largo:"64", cab_seccion:"3x16 mm²", mufa:"BCH", int_aut:"140", rele_t:"54", rele_asim:"5", temporizador:"5",

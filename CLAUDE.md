@@ -32,7 +32,7 @@ Responsable del proyecto: Benjamín Flández (Subgerente de Ingeniería). Lee `p
 | Corriente máx / nominal | ≤ 100 % | ≤ 110 % | > 110 % |
 | Relé térmico / ref. (ref = In/√3 si estrella-triángulo; no aplica con VDF) | 95–105 % | 85–115 % | fuera |
 | Aislación mínima motor+cable (Franklin AIM) | ≥ 2 MΩ | 0,5–2 MΩ | < 0,5 MΩ |
-| Sumergencia (prof. bomba o largo columna − nivel dinámico) | ≥ 5 m | 3–5 m | < 3 m |
+| Sumergencia (prof. bomba o largo columna − nivel dinámico) vs mínima del fabricante (`sumer_min`, 5 m si vacío) | ≥ mín. | mín. − 2 m a mín. | < mín. − 2 m |
 | Estabilización (rango últimas 3 lecturas) | ≤ 0,30 m | > 0,30 m | – |
 | Altura total estimada (nivel din. + P·10,197) / H diseño | 85–115 % | fuera | – (sin presión: "No medido") |
 Estado general: algún "No cumple" → NO CONFORME; faltan obligatorios → INCOMPLETO; alguna "Observación" → CONFORME CON OBSERVACIONES; si no, CONFORME.

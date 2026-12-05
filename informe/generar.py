@@ -11,7 +11,6 @@ import base64, html, json, math, os, sys, zipfile, datetime
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
-FIRMA = ("Benjamín Flández J.", "Subgerente de Ingeniería", "Bombas Chile SpA")
 
 TRABAJOS = {
     "Instalación nueva": "la instalación del grupo motobomba sumergible, de las piezas especiales de descarga, canalización eléctrica, tablero y puesta en marcha del sistema",
@@ -311,7 +310,7 @@ def generar(ruta):
     if d("obs"):
         concl.append(esc(d("obs")))
     h.append(f'<div class="junto"><h2>{sec}. CONCLUSIÓN</h2>' + "".join(f"<p>{x}</p>" for x in concl) +
-             f'<div class="firma"><div class="linea"></div>{FIRMA[0]}<br>{FIRMA[1]}<br>{FIRMA[2]}</div></div></section>')
+             f'<div class="firma"><div class="linea"></div>{esc(d("ingeniero")) or '<span class="pend">[Ingeniero a cargo]</span>'}<br>Departamento de Ingeniería<br>Bombas Chile SpA</div></div></section>')
     sec += 1
 
     # ===== ANEXO FOTOS =====
@@ -339,7 +338,7 @@ def planilla(d, prueba_rows, recup, logo, tipo, qf):
     rows = [
         [("Propietario", e("cliente"), 3), ("Fecha", fecha_corta(d("fecha")), 1)],
         [("Ubicación", esc(", ".join(x for x in [d("sector"), d("comuna"), d("region")] if x)) or "–", 3), ("N° informe", e("n_informe"), 1)],
-        [("Personal responsable", esc(" - ".join(x for x in [d("tecnico1"), d("tecnico2")] if x)) or "–", 5)],
+        [("Personal responsable", esc(" - ".join(x for x in [d("tecnico1"), d("tecnico2")] if x)) or "–", 3), ("Ingeniero a cargo", e("ingeniero"), 1)],
         [("Bomba sumergible", e("b_marca"), 1), ("Modelo", e("b_modelo"), 1), ("N° serie", e("b_serie"), 1)],
         [("N° etapas", e("b_etapas"), 1), ("Q diseño (L/s)", e("b_q"), 1), ("H diseño (m)", e("b_h"), 1)],
         [("Diámetro columna", e("col_diam"), 1), ("Largo columna (m)", e("col_largo"), 1), ("Prof. bomba (m)", e("prof_bomba"), 1)],
@@ -356,7 +355,7 @@ def planilla(d, prueba_rows, recup, logo, tipo, qf):
         [("Temporizador (s)", e("temporizador"), 1), ("Horómetro (h)", e("horometro"), 1), ("Puesta a tierra (Ω)", e("r_tierra"), 1)],
         [("Prof. pozo (m)", e("prof_pozo"), 1), ("Diámetro pozo", e("diam_pozo"), 1), ("Constructor", e("constructor"), 1)],
         [("Nivel estático (m)", e("n_est"), 1), ("Caudal final (L/s)", fmt(qf, 1), 1), ("Presión descarga (bar)", e("p_desc"), 1)],
-        [("Aforador", f'{e("aforo")} {esc(d("aforo_diam"))}', 1), ("Coord. UTM", f'{e("huso")} E {e("utm_e")} N {e("utm_n")}', 3)],
+        [("Aforador", f'{e("aforo")} {esc(d("aforo_diam"))}', 1), ("Coord. UTM", f'{e("huso")} E {e("utm_e")} N {e("utm_n")}', 1), ("Sumergencia mín. (m)", e("sumer_min"), 1)],
     ]
     t = "".join("<tr>" + "".join(f'<th>{a}</th><td colspan="{c}">{b}</td>' for a, b, c in r) + "</tr>" for r in rows)
     rec = {r["t"]: r.get("n") for r in recup}
