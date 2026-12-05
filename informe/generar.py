@@ -306,6 +306,10 @@ def generar(ruta, anterior=None):
         txt.append(f"Con el equipo operando, la bomba queda {fmt(sumer,1)} m bajo el nivel dinámico" + (f", sobre la sumergencia mínima de {fmt(A['sumer_min'],1)} m indicada por el fabricante." if A["sumer_min"] else "."))
     if A["prof_pozo"] and A["pb"] is not None:
         txt.append(f"La bomba está instalada a {fmt(A['pb'],1)} m, quedando {fmt(A['prof_pozo']-A['pb'],1)} m sobre el fondo del pozo.")
+    if A["diam_pozo"] or A["col_diam"]:
+        partes = ([f"el pozo tiene un diámetro de {A['diam_pozo']}″"] if A["diam_pozo"] else []) + ([f"la bomba está montada con columna de {A['col_diam']}″"] if A["col_diam"] else [])
+        t = " y ".join(partes) + "."
+        txt.append(t[0].upper() + t[1:])
     h.append(f'''<h3>{sec}.{sub} Esquema del pozo</h3>
 <div class="esq"><div class="fig-graf">{AN.esquema_pozo(A)}<div class="leyenda"><b>Gráfico {ngraf}.</b> Esquema del pozo en operación (a escala).</div></div><div>{"".join(f"<p>{x}</p>" for x in txt)}</div></div>''')
     # curva de la bomba

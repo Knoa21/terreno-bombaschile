@@ -44,7 +44,8 @@ def calcular(d, n, res, chequeos):
     curva = sorted((n(f"curva_q{i}"), n(f"curva_h{i}")) for i in range(1, 6) if n(f"curva_q{i}") is not None and n(f"curva_h{i}") is not None)
     return dict(nd=nd, qf=qf, abat=abat, qesp=qesp, p=p, hdin=hdin, V=V, I=I, vavg=vavg, iavg=iavg, fp=fp, pel=pel,
                 pel_medida=bool(n("kw_med")), phid=phid, efic=efic, carga=carga, kwh_m3=kwh_m3, kwh_mes=kwh_mes, costo=costo,
-                horas=horas, pb=pb, curva=curva, n_est=n("n_est"), prof_pozo=n("prof_pozo"), sumer_min=n("sumer_min"))
+                horas=horas, pb=pb, curva=curva, n_est=n("n_est"), prof_pozo=n("prof_pozo"), sumer_min=n("sumer_min"),
+                diam_pozo=d("diam_pozo").replace('"', "").strip(), col_diam=d("col_diam").replace('"', "").strip())
 
 
 # ---------------------------------------------------------------- gráfico 1: descenso + recuperación
@@ -99,9 +100,9 @@ def grafico_niveles(prueba, rec, n_est, pb, ancho=620, alto=250):
 
 
 # ---------------------------------------------------------------- gráfico 2: esquema del pozo
-def esquema_pozo(a, ancho=300, alto=420):
+def esquema_pozo(a, ancho=300, alto=446):
     prof = a["prof_pozo"] or max(x for x in (a["pb"], a["nd"], a["n_est"], 10) if x is not None) * 1.2
-    ml, mt, mb = 52, 26, 14
+    ml, mt, mb = 52, 34, 32
     H = alto - mt - mb
     Y = lambda v: mt + H * v / prof
     x0, x1 = ml + 40, ml + 120   # pared del pozo
@@ -129,6 +130,14 @@ def esquema_pozo(a, ancho=300, alto=420):
         g.append(f'<line x1="{cx}" x2="{cx}" y1="{mt-14}" y2="{Y(a["pb"]):.1f}" stroke="{MARINO}" stroke-width="3"/>')
         g.append(f'<rect x="{cx-9}" y="{Y(a["pb"]):.1f}" width="18" height="16" fill="{AZUL}"/>')
         g.append(f'<rect x="{cx-8}" y="{Y(a["pb"])+16:.1f}" width="16" height="16" fill="{MARINO}"/>')
+    # diámetros
+    if a.get("col_diam") and a["pb"] is not None:
+        g.append(f'<text x="{cx-6}" y="{mt-16}" text-anchor="end">Columna Ø {a["col_diam"]}″</text>')
+    if a.get("diam_pozo"):
+        yb = Y(prof) + 12
+        g.append(f'<line x1="{x0}" x2="{x1}" y1="{yb:.1f}" y2="{yb:.1f}" stroke="#000" stroke-width=".6" marker-start="url(#fl)" marker-end="url(#fl)"/>'
+                 f'<defs><marker id="fl" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="#000"/></marker></defs>'
+                 f'<text x="{cx}" y="{yb+13:.1f}" text-anchor="middle">Pozo Ø {a["diam_pozo"]}″</text>')
     # niveles (etiquetas a la derecha)
     marcas = []
     if a["n_est"] is not None:
