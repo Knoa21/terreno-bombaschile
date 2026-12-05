@@ -1,0 +1,79 @@
+/* Informe técnico Bombas Chile · A4 · marca: azul #003F94, marino #0C1A48, crema #F5F4ED */
+:root{--azul:#003F94;--marino:#0C1A48;--crema:#F5F4ED;--linea:#D6D9E0;--suave:#EEF2F9;--gris:#5A6275;
+  --ok:#1E7B46;--ok-bg:#DDF3E5;--warn:#8A5A00;--warn-bg:#FFF0C7;--bad:#A3222D;--bad-bg:#FBE0E2;--na:#5B6478;--na-bg:#E6E9EF}
+*{box-sizing:border-box}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:Inter,"Segoe UI",Arial,Helvetica,sans-serif;font-size:9.6pt;line-height:1.45;color:var(--marino);background:#fff}
+h2{font-size:13pt;color:var(--azul);margin:18pt 0 7pt;padding-bottom:4pt;border-bottom:1.5pt solid var(--azul);display:flex;align-items:center;gap:8pt;break-after:avoid}
+h2 span{display:inline-flex;align-items:center;justify-content:center;width:17pt;height:17pt;border-radius:50%;background:var(--azul);color:#fff;font-size:9pt}
+h3{font-size:9.6pt;margin:9pt 0 4pt;color:var(--marino);text-transform:uppercase;letter-spacing:.04em;break-after:avoid}
+p{margin:0 0 6pt}
+.pag{break-before:page}
+.pag>h2:first-child{margin-top:0}
+.nota{font-size:8.2pt;color:var(--gris)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* portada */
+.portada{height:297mm;display:flex;flex-direction:column;background:var(--crema);padding:22mm 20mm 16mm;break-after:page;position:relative}
+.portada::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7mm;background:var(--azul)}
+.p-logo{width:78mm;height:auto;align-self:flex-start}
+.p-centro{margin-top:auto;margin-bottom:auto}
+.p-tipo{display:inline-block;font-size:11pt;font-weight:700;letter-spacing:.12em;color:#fff;background:var(--azul);padding:5pt 10pt;border-radius:3pt}
+.portada h1{font-size:28pt;line-height:1.1;margin:16pt 0 4pt;color:var(--marino)}
+.p-pozo{font-size:17pt;color:var(--azul);font-weight:600;margin-bottom:18pt}
+.p-datos{border-collapse:collapse;font-size:10.5pt;margin-bottom:18pt}
+.p-datos th{text-align:left;font-weight:600;color:var(--gris);padding:4pt 18pt 4pt 0;white-space:nowrap;vertical-align:top}
+.p-datos td{padding:4pt 0}
+.p-pie{font-size:8.5pt;color:var(--gris);border-top:1pt solid var(--linea);padding-top:8pt}
+
+/* estado y tarjetas */
+.estado{display:inline-block;border-radius:4pt;padding:7pt 12pt;font-weight:800;letter-spacing:.03em;font-size:10.5pt}
+.estado.grande{display:block;text-align:center;font-size:13pt;padding:9pt;margin-bottom:9pt}
+.estado.ok{background:var(--ok-bg);color:var(--ok)}.estado.warn{background:var(--warn-bg);color:var(--warn)}
+.estado.bad{background:var(--bad-bg);color:var(--bad)}.estado.na{background:var(--na-bg);color:var(--na)}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:5pt;margin-bottom:10pt}
+.tile{background:var(--suave);border-radius:4pt;padding:6pt 7pt;display:flex;flex-direction:column}
+.tile small{font-size:7.4pt;color:var(--gris);line-height:1.2;min-height:2.4em}
+.tile b{font-size:14pt;font-variant-numeric:tabular-nums;color:var(--azul)}
+.tile i{font-style:normal;font-size:7.6pt;color:var(--gris)}
+.pill{display:inline-block;border-radius:99pt;padding:1.5pt 7pt;font-size:8pt;font-weight:600;white-space:nowrap}
+.pill b{font-weight:800}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.na{background:var(--na-bg);color:var(--na)}
+
+/* tablas */
+.tabla{width:100%;border-collapse:collapse;margin-bottom:6pt}
+.tabla th{background:var(--azul);color:#fff;font-weight:600;font-size:8.4pt;text-align:left;padding:4pt 6pt}
+.tabla td{padding:3.6pt 6pt;border-bottom:.6pt solid var(--linea);vertical-align:top}
+.tabla tbody tr:nth-child(even) td{background:#F8F9FB}
+.tabla tr{break-inside:avoid}
+.chk tr.com td{background:transparent!important;color:var(--gris);font-size:8.2pt;padding-top:0;padding-left:14pt;border-bottom:.6pt solid var(--linea)}
+.chk tr:has(+tr.com) td{border-bottom:0}
+.chk td.crit{color:var(--gris);font-size:8.4pt}
+.compacta td,.compacta th{padding:2pt 6pt;font-size:8.2pt}
+.kv{width:100%;border-collapse:collapse;margin-bottom:4pt}
+.kv th{text-align:left;font-weight:500;color:var(--gris);width:44%;padding:2.6pt 8pt 2.6pt 0;border-bottom:.6pt solid var(--linea);vertical-align:top}
+.kv td{padding:2.6pt 0;border-bottom:.6pt solid var(--linea);font-weight:600}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:0 14pt;align-items:start}
+.dos>div{break-inside:avoid}
+
+/* gráficos */
+figure{margin:8pt 0 10pt;break-inside:avoid}
+figcaption{font-size:8.4pt;font-weight:600;color:var(--gris);margin-bottom:3pt}
+.graf{width:100%;height:auto;display:block;border:.6pt solid var(--linea);border-radius:3pt}
+.graf .grid{stroke:#E3E6EC;stroke-width:.7}
+.graf .ref{stroke:#8A93A6;stroke-width:1;stroke-dasharray:4 3}
+.graf .eje{font-size:9px;fill:#5A6275;font-family:inherit}
+.graf .lbl{font-size:10px;font-weight:700;fill:#0C1A48;font-family:inherit}
+
+/* recomendaciones, conclusión, firmas */
+.recs{margin:0 0 6pt;padding-left:14pt}.recs li{margin-bottom:3pt}
+.concl{background:var(--suave);border-left:3pt solid var(--azul);padding:8pt 10pt;border-radius:0 4pt 4pt 0}
+.firmas{display:grid;grid-template-columns:1fr 1fr;gap:30pt;margin-top:44pt;break-inside:avoid;font-size:8.8pt;text-align:center}
+.firmas .linea{border-top:.8pt solid var(--marino);margin-bottom:5pt}
+
+/* anexo fotos */
+.fotos{display:grid;grid-template-columns:1fr 1fr;gap:10pt}
+.foto{margin:0;break-inside:avoid}
+.foto img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:3pt;display:block}
+.foto figcaption{margin-top:3pt;font-weight:500}
