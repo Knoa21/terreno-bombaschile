@@ -3,7 +3,7 @@
 @page{size:Letter;margin:40mm 24mm 30mm 25mm}
 @page:first{margin:0}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{margin:0;font-family:"Calibri Light",Calibri,Carlito,"Segoe UI",Arial,sans-serif;font-weight:300;font-size:10.5pt;line-height:1.55;color:#000}
+body{margin:0;font-family:Calibri,Carlito,Arial,sans-serif;font-weight:400;font-size:10.5pt;line-height:1.55;color:#000}
 p{margin:0 0 9pt;text-align:justify}
 h2{font-family:Calibri,Carlito,Arial,sans-serif;font-weight:700;font-size:10pt;margin:14pt 0 8pt;break-after:avoid}
 section.pag>h2:first-child{margin-top:0}
@@ -31,7 +31,7 @@ section.pag>h2:first-child{margin-top:0}
 .tri td span{display:inline-block;min-width:16mm}
 .antes-tabla{margin-top:10pt;margin-bottom:2pt;break-after:avoid}
 .niv{width:100%;border-collapse:collapse;margin-bottom:10pt}
-.niv th{font-weight:300;border:.75pt solid #000;padding:0 5pt;font-size:10pt}
+.niv th{font-weight:400;border:.75pt solid #000;padding:0 5pt;font-size:10pt}
 .niv td{border:.75pt solid #000;text-align:center;padding:0 5pt;font-size:10pt}
 .niv tr{break-inside:avoid}
 .verif td,.verif th{font-size:9.5pt}
@@ -56,7 +56,7 @@ section.pag>h2:first-child{margin-top:0}
 .fotos .leyenda{margin-top:4pt}
 
 /* planilla de terreno */
-.planilla{font-family:Arial,Helvetica,sans-serif;font-weight:400;font-size:7.6pt;line-height:1.25}
+.planilla{font-size:8pt;line-height:1.25}
 .pl-cab{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6pt;font-size:10pt}
 .pl-cab img{height:13mm}
 .pl-cab div{text-align:right;font-size:9pt}

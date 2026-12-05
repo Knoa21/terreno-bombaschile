@@ -18,7 +18,7 @@ const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const header = `<div style="width:100%;font-size:10pt;-webkit-print-color-adjust:exact;position:relative;height:40mm;margin:0">
     <div style="position:absolute;left:0;top:0;width:100%;height:3.2mm;background:${AZUL}"></div>
     <img src="${meta.logo}" style="position:absolute;left:25mm;top:7mm;height:11mm">
-    <div style="position:absolute;left:25mm;top:21.5mm;font-family:Cambria,Caladea,Georgia,serif;font-size:9.5pt;line-height:1.3;color:#000">
+    <div style="position:absolute;left:25mm;top:21.5mm;font-family:Calibri,Carlito,Arial,sans-serif;font-size:9.5pt;line-height:1.3;color:#000">
       <div><span style="display:inline-block;width:38mm">Pozo</span>: ${esc(meta.pozo)}</div>
       <div><span style="display:inline-block;width:38mm">Nombre del Cliente</span>: ${esc(meta.cliente)}</div>
     </div></div>`;
