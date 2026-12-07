@@ -294,7 +294,8 @@ def generar(ruta, anterior=None):
 
     A = AN.calcular(d, n, res, chequeos)
     ngraf = 0
-    gr = AN.grafico_niveles(prueba, rec, A["n_est"], A["pb"])
+    # con menos de 3 lecturas de nivel el gráfico sugeriría una curva que no se midió
+    gr = AN.grafico_niveles(prueba, rec, A["n_est"], A["pb"]) if (len(lect) >= 3 or len(rec) >= 3) else ""
     if gr:
         ngraf += 1
         h.append(f'<div class="fig-graf">{gr}<div class="leyenda"><b>Gráfico {ngraf}.</b> Nivel del agua durante la prueba de bombeo y la recuperación posterior.</div></div>')
