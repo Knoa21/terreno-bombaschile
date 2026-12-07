@@ -40,11 +40,12 @@ def pulg(s):
 
 
 def perdida_hw(q_ls, d_pulg, largo, material):
-    """Pérdida de carga por fricción (m) con Hazen-Williams."""
+    """Pérdida de carga (m): fricción con Hazen-Williams + 10 % por singularidades."""
     if not (q_ls and d_pulg and largo):
         return None
     c = C_HW.get(material, 120)
-    return 10.67 * largo * (q_ls / 1000) ** 1.852 / (c ** 1.852 * (d_pulg * 0.0254) ** 4.87)
+    # + 10 % por pérdidas singulares (codos, válvulas, uniones)
+    return 1.10 * 10.67 * largo * (q_ls / 1000) ** 1.852 / (c ** 1.852 * (d_pulg * 0.0254) ** 4.87)
 
 
 # ---------------------------------------------------------------- cálculos

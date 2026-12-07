@@ -268,7 +268,8 @@ function calcular(){
   const CHW = {"Acero galvanizado":120,"Acero negro":120,"PVC":150,"HDPE":150,"Manguera flexible":140,"Acero inoxidable":140};
   const pulg = s => { const t = String(s||"").replace(/["″]/g,"").replace(",",".").trim().split(/\s+/); if (!t[0]) return null;
     let v = parseFloat(t[0]); if (isNaN(v)) return null; if (t[1] && t[1].includes("/")){ const [a,b] = t[1].split("/").map(Number); if (b) v += a/b; } return v; };
-  const hw = (q, dp, l, m) => (q && dp && l) ? 10.67*l*Math.pow(q/1000,1.852)/(Math.pow(CHW[m]||120,1.852)*Math.pow(dp*0.0254,4.87)) : null;
+  // Hazen-Williams + 10 % por pérdidas singulares (codos, válvulas)
+  const hw = (q, dp, l, m) => (q && dp && l) ? 1.1*10.67*l*Math.pow(q/1000,1.852)/(Math.pow(CHW[m]||120,1.852)*Math.pow(dp*0.0254,4.87)) : null;
   const hfcol = hw(qf, pulg(D("col_diam")), N("col_largo") != null ? N("col_largo") : pb, D("col_mat"));
   const hfimp = hw(qf, pulg(D("imp_diam")), N("imp_largo"), D("imp_mat"));
   const zd = N("z_desc");

@@ -441,9 +441,9 @@ calc = [
     ("Corriente de referencia para el relé (A)", '=IF(OR(m_in="",arranque=""),"",IF(arranque="Estrella-Triángulo",m_in/SQRT(3),m_in))', "0.0", "calc_iref"),
     ("Aislación mínima (MΩ)", '=IF(COUNT(a12,a23,a31,a1t,a2t,a3t)=0,"",MIN(a12,a23,a31,a1t,a2t,a3t))', "General", "calc_amin"),
     ("Diámetro de columna (pulg)", '=IF(col_diam="","",IFERROR(VALUE(SUBSTITUTE(col_diam,CHAR(34),"")),""))', "0.0", "calc_dcol"),
-    ("Pérdidas de carga en la columna, Hazen-Williams (m)", '=IF(OR(calc_q="",calc_dcol="",calc_pb=""),"",10.67*IF(col_largo<>"",col_largo,calc_pb)*(calc_q/1000)^1.852/(IFERROR(INDEX({120,120,150,150,140,140},MATCH(col_mat,{"Acero galvanizado","Acero negro","PVC","HDPE","Manguera flexible","Acero inoxidable"},0)),120)^1.852*(calc_dcol*0.0254)^4.87))', "0.0", "calc_hfcol"),
+    ("Pérdidas de carga en la columna, Hazen-Williams + 10 % singulares (m)", '=IF(OR(calc_q="",calc_dcol="",calc_pb=""),"",1.1*10.67*IF(col_largo<>"",col_largo,calc_pb)*(calc_q/1000)^1.852/(IFERROR(INDEX({120,120,150,150,140,140},MATCH(col_mat,{"Acero galvanizado","Acero negro","PVC","HDPE","Manguera flexible","Acero inoxidable"},0)),120)^1.852*(calc_dcol*0.0254)^4.87))', "0.0", "calc_hfcol"),
     ("Diámetro de impulsión (pulg)", '=IF(imp_diam="","",IFERROR(VALUE(SUBSTITUTE(imp_diam,CHAR(34),"")),""))', "0.0", "calc_dimp"),
-    ("Pérdidas de carga en la impulsión, Hazen-Williams (m)", '=IF(OR(calc_q="",calc_dimp="",imp_largo=""),"",10.67*imp_largo*(calc_q/1000)^1.852/(IFERROR(INDEX({120,120,150,150,140,140},MATCH(imp_mat,{"Acero galvanizado","Acero negro","PVC","HDPE","Manguera flexible","Acero inoxidable"},0)),120)^1.852*(calc_dimp*0.0254)^4.87))', "0.0", "calc_hfimp"),
+    ("Pérdidas de carga en la impulsión, Hazen-Williams + 10 % singulares (m)", '=IF(OR(calc_q="",calc_dimp="",imp_largo=""),"",1.1*10.67*imp_largo*(calc_q/1000)^1.852/(IFERROR(INDEX({120,120,150,150,140,140},MATCH(imp_mat,{"Acero galvanizado","Acero negro","PVC","HDPE","Manguera flexible","Acero inoxidable"},0)),120)^1.852*(calc_dimp*0.0254)^4.87))', "0.0", "calc_hfimp"),
     ("Altura dinámica total estimada (m)", '=IF(calc_nd="","",IF(p_desc<>"",calc_nd+p_desc*10.197+N(calc_hfcol),IF(z_desc<>"",calc_nd+N(calc_hfcol)+z_desc+N(calc_hfimp),"")))', "0.0", "calc_h"),
     ("Campos obligatorios vacíos", '=SUMPRODUCT((dat_req=1)*(dat_val=""))', "0", "calc_falta"),
 ]

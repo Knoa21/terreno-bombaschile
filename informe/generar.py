@@ -323,16 +323,16 @@ def generar(ruta, anterior=None):
         if A["modo_h"] == "presion":
             filas_h.append(("Presión en la boca del pozo", A["p"] * 10.197, f"{fmt(A['p'],1)} bar; ya incluye la impulsión hasta el estanque"))
         if A["hf_col"] is not None:
-            filas_h.append(("Pérdidas de carga en la columna", A["hf_col"], f"Hazen-Williams, {fmt(n('col_largo') or A['pb'],0)} m de {dia('col_diam')}{mat('col_mat')}"))
+            filas_h.append(("Pérdidas de carga en la columna", A["hf_col"], f"{fmt(n('col_largo') or A['pb'],0)} m de {dia('col_diam')}{mat('col_mat')} + 10 % por codos y válvulas"))
         else:
             filas_h.append(("Pérdidas de carga en la columna", None, "falta diámetro o largo de la columna"))
         if A["modo_h"] == "desnivel":
             filas_h.append(("Desnivel hasta la descarga", A["z"], "altura del tranque o estanque sobre la boca del pozo"))
-            filas_h.append(("Pérdidas de carga en la impulsión", A["hf_imp"], f"Hazen-Williams, {fmt(n('imp_largo'),0)} m de {dia('imp_diam')}{mat('imp_mat')}" if A["hf_imp"] is not None else "falta largo o diámetro de la impulsión"))
+            filas_h.append(("Pérdidas de carga en la impulsión", A["hf_imp"], f"{fmt(n('imp_largo'),0)} m de {dia('imp_diam')}{mat('imp_mat')} + 10 % por codos y válvulas" if A["hf_imp"] is not None else "falta largo o diámetro de la impulsión"))
         tr_h = "".join(f'<tr><td class="izq">{a}</td><td>{fmt(b,1) + " m" if b is not None else "–"}</td><td class="izq">{c}</td></tr>' for a, b, c in filas_h)
         tr_h += f'<tr><td class="izq"><b>Altura dinámica total</b></td><td><b>{fmt(A["hdin"],1)} m</b></td><td class="izq">diseño: {fmt(n("b_h"),1)} m</td></tr>' if n("b_h") else f'<tr><td class="izq"><b>Altura dinámica total</b></td><td><b>{fmt(A["hdin"],1)} m</b></td><td></td></tr>'
-        h.append(f'''<div class="junto"><p class="antes-tabla">La altura dinámica total que entrega la bomba se estimó como sigue:</p>
-<table class="niv verif"><colgroup><col style="width:34%"><col style="width:12%"><col></colgroup><tr><th>Componente</th><th>Valor</th><th>Comentario</th></tr>{tr_h}</table></div>''')
+        h.append(f'''<div class="junto"><p class="antes-tabla">La altura dinámica total que entrega la bomba se estimó como sigue; las pérdidas de carga se calcularon con Hazen-Williams:</p>
+<table class="niv verif"><colgroup><col style="width:31%"><col style="width:11%"><col></colgroup><tr><th>Componente</th><th>Valor</th><th>Comentario</th></tr>{tr_h}</table></div>''')
     else:
         h.append('<p class="pend">[Sin presión de descarga ni desnivel hasta la descarga no se puede estimar la altura dinámica total.]</p>')
     gcur, fh = AN.grafico_curva(A["curva"], A["qf"], A["hdin"], n("b_q"), n("b_h"))

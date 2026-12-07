@@ -34,7 +34,7 @@ Responsable del proyecto: Benjamín Flández (Subgerente de Ingeniería). Lee `p
 | Aislación mínima motor+cable (Franklin AIM) | ≥ 2 MΩ | 0,5–2 MΩ | < 0,5 MΩ |
 | Sumergencia (prof. bomba o largo columna − nivel dinámico) vs mínima del fabricante (`sumer_min`, 5 m si vacío) | ≥ mín. | mín. − 2 m a mín. | < mín. − 2 m |
 | Estabilización (rango últimas 3 lecturas) | ≤ 0,30 m | > 0,30 m | – |
-| Altura dinámica total / H diseño. ADT = nivel din. + pérdidas en la columna (Hazen-Williams, C por material, D = diámetro nominal) + P·10,197 (la presión en la boca ya incluye la impulsión al estanque); sin manómetro: + `z_desc` + pérdidas en la impulsión (`imp_largo`, `imp_diam`, `imp_mat`) | 85–115 % | fuera | – (sin presión ni desnivel: "No medido") |
+| Altura dinámica total / H diseño. ADT = nivel din. + pérdidas en la columna (Hazen-Williams × 1,10 por singularidades, C por material, D = diámetro nominal) + P·10,197 (la presión en la boca ya incluye la impulsión al estanque); sin manómetro: + `z_desc` + pérdidas en la impulsión (`imp_largo`, `imp_diam`, `imp_mat`) | 85–115 % | fuera | – (sin presión ni desnivel: "No medido") |
 Estado general: algún "No cumple" → NO CONFORME; faltan obligatorios → INCOMPLETO; alguna "Observación" → CONFORME CON OBSERVACIONES; si no, CONFORME.
 La misma lógica está en la hoja Resultados del Excel y en `calcular()` de la app: mantenerlas iguales.
 
