@@ -271,7 +271,13 @@ def generar(ruta, anterior=None):
 <div class="bloque"><div class="rot">Resistencia de aislamiento{meg}:</div>{tri([[("L1-L2", ais("a12")), ("L2-L3", ais("a23")), ("L3-L1", ais("a31"))], [("L1-Tierra", ais("a1t")), ("L2-Tierra", ais("a2t")), ("L3-Tierra", ais("a3t"))]])}</div>
 <div class="bloque"><div class="rot">Corrientes:</div>{tri([[("L1", ii(I[0])), ("L2", ii(I[1])), ("L3", ii(I[2]))]])}</div>''')
 
-    if lect:
+    if len(lect) < 2:
+        ne = num(d("n_est"))
+        t_ = (f"El equipo quedó operando con un caudal de {fmt_q(qf)} L/s. " if qf else "") + \
+             (f"El nivel estático inicial fue de {fmt(ne,2)} m. " if ne is not None else "") + \
+             '<span class="pend">[No se registró el nivel dinámico durante la prueba de bombeo.]</span>'
+        h.append(f"<p>{t_}</p>")
+    if len(lect) >= 2:
         qtxt = f"Operando a un caudal de {fmt_q(qf)} L/s, se" if qf else "Durante la prueba de bombeo se"
         filas = "".join(f"<tr><td>{t}</td><td>{fmt(v,2)}</td></tr>" for t, v in lect)
         h.append(f'''<div class="junto"><p class="antes-tabla">{qtxt} registró la siguiente evolución del nivel dinámico del pozo:</p>
