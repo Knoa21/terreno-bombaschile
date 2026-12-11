@@ -204,6 +204,14 @@ function fotoPut(id, blob){ memFotos.set(id, blob); if (!idb) return Promise.res
 function fotoGet(id){ if (memFotos.has(id)) return Promise.resolve(memFotos.get(id)); if (!idb) return Promise.resolve(null); return new Promise(res => { try { const r = idb.transaction("fotos").objectStore("fotos").get(id); r.onsuccess = () => { if (r.result) memFotos.set(id, r.result); res(r.result || null); }; r.onerror = () => res(null); } catch(e){ res(null); } }); }
 function fotoDel(id){ memFotos.delete(id); if (!idb) return; try { idb.transaction("fotos","readwrite").objectStore("fotos").delete(id); } catch(e){} }
 
+/* N° de informe correlativo: BCH-<año>-<n>. Toma el menor número libre desde el inicio del año (un informe borrado libera el suyo). */
+const INICIO_NUM = {2026: 56};
+function siguienteNumero(){
+  const y = new Date().getFullYear(), usados = new Set();
+  indice().forEach(x => { const inf = LS.get("bch_inf_" + x.id); const m = /^BCH-(\d{4})-(\d+)$/.exec(String((inf && inf.datos.n_informe) || "").trim()); if (m && +m[1] === y) usados.add(+m[2]); });
+  let n = INICIO_NUM[y] || 1; while (usados.has(n)) n++;
+  return "BCH-" + y + "-" + n;
+}
 function nuevoInforme(base){
   const inf = { id: uid(), v: 1, creado: new Date().toISOString(), actualizado: new Date().toISOString(),
     datos: { tipo: "INFORME DE PUESTA EN MARCHA", fecha: today(), huso: "19H" },
@@ -214,6 +222,7 @@ function nuevoInforme(base){
     const keep = ["tipo","objetivo","cliente","pozo","sector","comuna","region","huso","utm_e","utm_n","q_req","b_marca","b_modelo","b_serie","b_etapas","b_q","b_h","col_diam","col_mat","col_largo","prof_bomba","retencion","m_marca","m_modelo","m_serie","m_hp","m_kw","m_rpm","m_v","m_in","arranque","cab_lineas","cab_largo","cab_seccion","mufa","int_aut","rele_t","rele_asim","temporizador","prot_nivel","vdf","prof_pozo","diam_pozo","constructor","aforo","aforo_diam","tecnico1","tecnico2"];
     keep.forEach(k => { if (base.datos[k] != null) inf.datos[k] = base.datos[k]; });
   }
+  inf.datos.n_informe = siguienteNumero();
   return inf;
 }
 function indice(){ return LS.get("bch_indice") || []; }
@@ -226,7 +235,7 @@ function guardar(now){
   const doit = () => {
     const ok = LS.set("bch_inf_" + cur.id, cur);
     const idx = indice().filter(x => x.id !== cur.id);
-    idx.unshift({id: cur.id, cliente: cur.datos.cliente || "", pozo: cur.datos.pozo || "", fecha: cur.datos.fecha || "", tipo: cur.datos.tipo || "", actualizado: cur.actualizado});
+    idx.unshift({id: cur.id, n: cur.datos.n_informe || "", cerrado: cur.cerrado || null, cliente: cur.datos.cliente || "", pozo: cur.datos.pozo || "", fecha: cur.datos.fecha || "", tipo: cur.datos.tipo || "", actualizado: cur.actualizado});
     guardarIndice(idx);
     LS.set("bch_actual", cur.id);
     $("#hdrSave").textContent = ok ? "Guardado " + new Date().toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit",hour12:false}) : "No se pudo guardar";
@@ -373,6 +382,7 @@ function campo(c, onchange){
   else if (t === "decimal" || t === "whole"){ inp = h("input",{id, type:"text", inputMode: t === "whole" ? "numeric" : "decimal", autocomplete:"off"}); inp.value = v; }
   else if (c.k === "obs"){ inp = h("textarea",{id}); inp.value = v; }
   else { inp = h("input",{id, type:"text", autocomplete:"off"}); inp.value = v; }
+  if (c.k === "n_informe"){ inp.readOnly = true; inp.title = "Lo asigna la app: correlativo según el último informe creado"; }
   if (c.k === "m_kw" && N("m_hp") != null) inp.placeholder = "≈ " + fmt(N("m_hp")*0.746) + " según HP";
   const msg = h("div",{class:"msg"}); msg.hidden = true;
   const validar = () => {
@@ -661,17 +671,18 @@ function renderRes(v){
   v.append(h("section",{class:"card"}, h("h2",{text:"Valores calculados"}), kv));
 
   const env = h("section",{class:"card"}, h("h2",{text:"Enviar a la oficina"}));
+  env.append(h("p",{class:"hint",text:"Al enviar el paquete el informe queda cerrado: se puede seguir corrigiendo y reenviar, pero ya no se puede borrar, porque con él se arma el PDF."}));
   env.append(h("p",{class:"hint",text:"Genera un paquete .zip con los datos y las fotos, listo para mandar por WhatsApp o correo. El nombre se arma solo:"}));
   env.append(h("div",{style:"font-family:var(--mono);font-size:13px;word-break:break-word",text: nombreArchivo() + ".zip"}));
   const row = h("div",{class:"row"});
   const bZip = h("button",{class:"btn pri", type:"button", text:"Descargar paquete (.zip)"});
-  bZip.addEventListener("click", async () => { bZip.disabled = true; try { const blob = await armarZip(); await guardarArchivo(nombreArchivo() + ".zip", blob, "application/zip"); } finally { bZip.disabled = false; } });
+  bZip.addEventListener("click", async () => { bZip.disabled = true; try { const blob = await armarZip(); await guardarArchivo(nombreArchivo() + ".zip", blob, "application/zip"); cerrarInforme(); } finally { bZip.disabled = false; } });
   row.append(bZip);
   if (!IN_CLAUDE && navigator.canShare){
     const bSh = h("button",{class:"btn", type:"button", text:"Compartir"});
     bSh.addEventListener("click", async () => {
       const blob = await armarZip(); const file = new File([blob], nombreArchivo() + ".zip", {type:"application/zip"});
-      if (navigator.canShare({files:[file]})){ try { await navigator.share({files:[file], title:nombreArchivo()}); } catch(e){} }
+      if (navigator.canShare({files:[file]})){ try { await navigator.share({files:[file], title:nombreArchivo()}); cerrarInforme(); } catch(e){} }
       else toast("Este teléfono no permite compartir archivos. Use Descargar.");
     });
     row.append(bSh);
@@ -691,6 +702,7 @@ function exportJSON(){
     resultados: { estado: r.estado, nivel_dinamico_final: r.nd, abatimiento: r.abat, caudal_final: r.qf, caudal_especifico: r.qesp,
       chequeos: r.checks.map(c => ({indicador:c.n, valor:c.v, texto:c.f, criterio:c.crit, estado:c.e, comentario:c.c})), faltantes: r.falt.map(c => c.l) } };
 }
+function cerrarInforme(){ if (cur && !cur.cerrado){ cur.cerrado = new Date().toISOString(); guardar(true); toast("Informe enviado: ya no se puede borrar."); } }
 function fotoNombre(f, i){ return "fotos/" + String(i+1).padStart(2,"0") + " - " + (safeName(f.desc) || "foto") + ".jpg"; }
 
 /* ZIP sin compresión (las fotos JPG ya vienen comprimidas) */
@@ -742,7 +754,7 @@ function renderInformes(v){
   const imp = h("input",{type:"file", accept:".json,application/json", "aria-label":"Importar informe"});
   imp.addEventListener("change", async () => {
     const f = imp.files && imp.files[0]; if (!f) return;
-    try { const j = JSON.parse(await f.text()); const inf = j.informe || j; if (!inf.datos) throw 0; inf.id = uid(); inf.fotos = (inf.fotos||[]).map(x => ({id:null, desc:x.desc})); cur = inf; guardar(true); toast("Informe importado (sin fotos)."); setTab("datos"); }
+    try { const j = JSON.parse(await f.text()); const inf = j.informe || j; if (!inf.datos) throw 0; inf.id = uid(); delete inf.cerrado; inf.datos.n_informe = siguienteNumero(); inf.fotos = (inf.fotos||[]).map(x => ({id:null, desc:x.desc})); cur = inf; guardar(true); toast("Informe importado (sin fotos)."); setTab("datos"); }
     catch(e){ toast("El archivo no es un informe válido."); }
   });
   top.querySelector(".row").append(h("label",{class:"btn filebtn"}, "Importar .json", imp));
@@ -755,14 +767,15 @@ function renderInformes(v){
     abrirB.addEventListener("click", () => { if (abrir(x.id)) setTab("datos"); });
     const dup = h("button",{class:"btn sm", type:"button", text:"Usar como base"});
     dup.addEventListener("click", () => { const base = LS.get("bch_inf_" + x.id); if (!base) return; cur = nuevoInforme(base); guardar(true); toast("Nuevo informe con los datos del equipo copiados."); setTab("datos"); });
-    const del = h("button",{class:"btn sm ghost bad", type:"button", text:"Borrar"});
-    del.addEventListener("click", () => {
+    const cerrado = x.cerrado || (LS.get("bch_inf_" + x.id) || {}).cerrado;
+    const del = cerrado ? h("span",{class:"hint", style:"align-self:center", text:"Enviado · no se borra"}) : h("button",{class:"btn sm ghost bad", type:"button", text:"Borrar"});
+    if (!cerrado) del.addEventListener("click", () => {
       if (!del.dataset.c){ del.dataset.c = "1"; del.textContent = "¿Borrar? Toque otra vez"; setTimeout(() => { delete del.dataset.c; del.textContent = "Borrar"; }, 3000); return; }
       const inf = LS.get("bch_inf_" + x.id); if (inf) (inf.fotos||[]).forEach(f => f.id && fotoDel(f.id));
       LS.del("bch_inf_" + x.id); guardarIndice(indice().filter(y => y.id !== x.id)); if (cur && cur.id === x.id) cur = null; actualizarHeader(); render();
     });
     const fecha = x.fecha ? x.fecha.split("-").reverse().join("-") : "sin fecha";
-    list.append(h("div",{class:"list-item"}, h("div",{class:"t"}, h("b",{text:(x.cliente || "Sin cliente") + " · " + (x.pozo || "sin pozo")}), h("small",{text: fecha + " · " + (x.tipo === "INFORME DE INSPECCIÓN" ? "Inspección" : "Puesta en marcha")})), h("div",{class:"row", style:"justify-content:flex-end"}, abrirB, dup, del)));
+    list.append(h("div",{class:"list-item"}, h("div",{class:"t"}, h("b",{text:(x.n ? x.n + " · " : "") + (x.cliente || "Sin cliente") + " · " + (x.pozo || "sin pozo")}), h("small",{text: fecha + " · " + (x.tipo === "INFORME DE INSPECCIÓN" ? "Inspección" : "Puesta en marcha")})), h("div",{class:"row", style:"justify-content:flex-end"}, abrirB, dup, del)));
   });
   v.append(list);
 }
@@ -770,7 +783,7 @@ function renderInformes(v){
 /* ---------- ejemplo inicial ---------- */
 function ejemplo(){
   const inf = nuevoInforme();
-  Object.assign(inf.datos, {tipo:"INFORME DE PUESTA EN MARCHA", fecha:"2026-12-01", objetivo:"Instalación nueva", cliente:"EJEMPLO · Cliente de prueba", pozo:"Pozo de prueba", comuna:"Talca", region:"Maule", tecnico1:"Técnico de ejemplo", ingeniero:"Ingeniero de ejemplo", fp:"0,86", kw_med:"49,8", horas_dia:"12", tarifa:"150",
+  Object.assign(inf.datos, {n_informe:"EJEMPLO", tipo:"INFORME DE PUESTA EN MARCHA", fecha:"2026-12-01", objetivo:"Instalación nueva", cliente:"EJEMPLO · Cliente de prueba", pozo:"Pozo de prueba", comuna:"Talca", region:"Maule", tecnico1:"Técnico de ejemplo", ingeniero:"Ingeniero de ejemplo", fp:"0,86", kw_med:"49,8", horas_dia:"12", tarifa:"150",
     b_marca:"KSB", b_modelo:"UPA 300 94/1", b_serie:"EJEMPLO-0001", b_etapas:"1", b_q:"102", b_h:"31,46", col_diam:'8"', col_largo:"58",
     m_marca:"KSB", m_modelo:"UMA S 45/21", m_serie:"EJEMPLO-0002", m_hp:"60", m_kw:"45", m_rpm:"2894", m_v:"380", m_in:"93,7", arranque:"Estrella-Triángulo",
     cab_lineas:"2", cab_largo:"64", cab_seccion:"3x16 mm²", mufa:"BCH", int_aut:"140", rele_t:"54", rele_asim:"5", temporizador:"5",

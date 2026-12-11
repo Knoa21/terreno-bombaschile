@@ -90,7 +90,7 @@ S = "section"
 campos = [
     (S, "1. IDENTIFICACIÓN"),
     ("tipo", "Tipo de informe", "", ("list", "lst_tipo"), "Cambia el título del informe", 1),
-    ("n_informe", "N° de informe", "", None, "Ej.: BCH-2026-045", 0),
+    ("n_informe", "N° de informe", "", None, "Correlativo, ej.: BCH-2026-56. En la app se asigna solo", 0),
     ("fecha", "Fecha de puesta en marcha / inspección", "", ("date",), "dd-mm-aaaa", 1),
     ("hora", "Hora de inicio de la prueba", "", ("time",), "hh:mm", 0),
     ("objetivo", "Tipo de trabajo", "", ("list", "lst_objetivo"), "Define el texto del objetivo", 1),
