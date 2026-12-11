@@ -3,7 +3,7 @@
 tablas simples, registro fotográfico y planilla de terreno al final), desde el paquete que exporta
 la app de terreno (formato bch-terreno/1).
 
-Uso:  python3 informe/generar.py <carpeta o .zip del paquete> [salida.html] [--anterior <paquete del informe anterior del mismo pozo>]
+Uso:  python3 informe/generar.py <carpeta o .zip del paquete> [salida.html] [--anterior <paquete del informe anterior del mismo pozo>] [--ingeniero "Nombre del ingeniero a cargo, que firma"]
 Luego: node informe/a_pdf.js salida.html salida.pdf
 """
 import base64, html, json, math, os, sys, zipfile, datetime
@@ -142,11 +142,13 @@ def grafico(puntos, titulo_x, ancho=600, alto=210, ref=None):
 
 
 # ---------- armado ----------
-def generar(ruta, anterior=None):
+def generar(ruta, anterior=None, ingeniero=None):
     P = Paquete(ruta)
     J = P.j
     inf, res = J["informe"], J["resultados"]
     D = inf["datos"]
+    if ingeniero:   # lo define la oficina al generar (el técnico no lo llena)
+        D["ingeniero"] = ingeniero
     d = lambda k: (str(D.get(k)).strip() if D.get(k) not in (None, "") else "")
     n = lambda k: num(D.get(k))
 
@@ -541,9 +543,12 @@ if __name__ == "__main__":
     ant = None
     if "--anterior" in args:
         i = args.index("--anterior"); ant = args[i + 1]; del args[i:i + 2]
+    ing = None
+    if "--ingeniero" in args:
+        i = args.index("--ingeniero"); ing = args[i + 1]; del args[i:i + 2]
     if not args:
         sys.exit(__doc__)
     salida = args[1] if len(args) > 1 else "informe.html"
     with open(salida, "w", encoding="utf-8") as f:
-        f.write(generar(args[0], ant))
+        f.write(generar(args[0], ant, ing))
     print("Listo:", salida)

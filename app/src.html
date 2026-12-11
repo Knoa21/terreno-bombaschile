@@ -212,6 +212,63 @@ function siguienteNumero(){
   let n = INICIO_NUM[y] || 1; while (usados.has(n)) n++;
   return "BCH-" + y + "-" + n;
 }
+/* Correlativo compartido entre teléfonos (Firestore, API REST, sin librerías).
+   Mientras FIREBASE sea null se usa el correlativo local de este teléfono (siguienteNumero).
+   Documento correlativos/<año> = {n: último número entregado, libres: [números liberados]}.
+   Sin señal el informe queda con número provisorio y se confirma apenas haya señal (al abrir la app, al volver la señal o antes de enviar). */
+const FIREBASE = null; // {apiKey:"...", projectId:"..."}  →  ver proyecto/FIREBASE.md
+const PROV = "Provisorio (se asigna con señal)";
+function fsBase(){ return "https://firestore.googleapis.com/v1/projects/" + FIREBASE.projectId + "/databases/(default)/documents"; }
+async function fsPost(path, body){
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 8000);
+  try {
+    const r = await fetch(fsBase() + path + "?key=" + FIREBASE.apiKey, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body), signal: ac.signal});
+    const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error((j.error && j.error.status) || r.status); e.status = r.status; throw e; } return j;
+  } finally { clearTimeout(t); }
+}
+async function fsTransaccion(year, cambiar){   // lee el contador, aplica cambiar(n, libres) → {n, libres, valor} y lo guarda; reintenta si otro teléfono escribió a la vez
+  const name = "projects/" + FIREBASE.projectId + "/databases/(default)/documents/correlativos/" + year;
+  for (let intento = 0; intento < 6; intento++){
+    const {transaction} = await fsPost(":beginTransaction", {});
+    const res = await fsPost(":batchGet", {documents:[name], transaction});
+    const doc = res[0] && res[0].found;
+    const n0 = doc ? +doc.fields.n.integerValue : (INICIO_NUM[year] || 1) - 1;
+    const l0 = doc && doc.fields.libres && doc.fields.libres.arrayValue.values ? doc.fields.libres.arrayValue.values.map(v => +v.integerValue) : [];
+    const r = cambiar(n0, l0);
+    try {
+      await fsPost(":commit", {transaction, writes:[{update:{name, fields:{n:{integerValue:String(r.n)}, libres:{arrayValue:{values: r.libres.map(x => ({integerValue:String(x)}))}}}}}]});
+      return r.valor;
+    } catch(e){ if (e.status !== 409 && e.message !== "ABORTED") throw e; await new Promise(ok => setTimeout(ok, 300 + Math.random()*500)); }
+  }
+  throw new Error("Contador ocupado");
+}
+async function pedirNumero(){
+  const y = new Date().getFullYear();
+  const n = await fsTransaccion(y, (n0, l0) => { if (l0.length){ const m = Math.min(...l0); return {n:n0, libres:l0.filter(x => x !== m), valor:m}; } return {n:n0 + 1, libres:l0, valor:n0 + 1}; });
+  return "BCH-" + y + "-" + n;
+}
+async function liberarNumero(num){
+  const m = /^BCH-(\d{4})-(\d+)$/.exec(num || ""); if (!m) return;
+  const y = +m[1], k = +m[2];
+  await fsTransaccion(y, (n0, l0) => k === n0 ? {n:n0 - 1, libres:l0, valor:0} : {n:n0, libres: l0.includes(k) ? l0 : l0.concat(k), valor:0});
+}
+let confirmando = false;
+async function confirmarNumeros(){   // asigna número real a los provisorios y libera los números de informes borrados sin señal
+  if (!FIREBASE || confirmando || !navigator.onLine) return; confirmando = true;
+  try {
+    const pend = LS.get("bch_liberar") || [];
+    while (pend.length){ await liberarNumero(pend[0]); pend.shift(); LS.set("bch_liberar", pend); }
+    for (const x of indice()){
+      const inf = (cur && cur.id === x.id) ? cur : LS.get("bch_inf_" + x.id);
+      if (!inf || !inf.n_prov) continue;
+      inf.datos.n_informe = await pedirNumero(); delete inf.n_prov;
+      if (cur && cur.id === inf.id) guardar(true); else { LS.set("bch_inf_" + inf.id, inf); guardarIndice(indice().map(y => y.id === inf.id ? Object.assign(y, {n: inf.datos.n_informe}) : y)); }
+      toast("N° de informe asignado: " + inf.datos.n_informe);
+    }
+    if (typeof render === "function" && cur) render();
+  } catch(e){ /* sin señal o error: se reintenta después */ }
+  finally { confirmando = false; }
+}
 function nuevoInforme(base){
   const inf = { id: uid(), v: 1, creado: new Date().toISOString(), actualizado: new Date().toISOString(),
     datos: { tipo: "INFORME DE PUESTA EN MARCHA", fecha: today(), huso: "19H" },
@@ -222,7 +279,8 @@ function nuevoInforme(base){
     const keep = ["tipo","objetivo","cliente","pozo","sector","comuna","region","huso","utm_e","utm_n","q_req","b_marca","b_modelo","b_serie","b_etapas","b_q","b_h","col_diam","col_mat","col_largo","prof_bomba","retencion","m_marca","m_modelo","m_serie","m_hp","m_kw","m_rpm","m_v","m_in","arranque","cab_lineas","cab_largo","cab_seccion","mufa","int_aut","rele_t","rele_asim","temporizador","prot_nivel","vdf","prof_pozo","diam_pozo","constructor","aforo","aforo_diam","tecnico1","tecnico2"];
     keep.forEach(k => { if (base.datos[k] != null) inf.datos[k] = base.datos[k]; });
   }
-  inf.datos.n_informe = siguienteNumero();
+  if (FIREBASE){ inf.datos.n_informe = PROV; inf.n_prov = true; setTimeout(confirmarNumeros, 50); }
+  else inf.datos.n_informe = siguienteNumero();
   return inf;
 }
 function indice(){ return LS.get("bch_indice") || []; }
@@ -676,11 +734,12 @@ function renderRes(v){
   env.append(h("div",{style:"font-family:var(--mono);font-size:13px;word-break:break-word",text: nombreArchivo() + ".zip"}));
   const row = h("div",{class:"row"});
   const bZip = h("button",{class:"btn pri", type:"button", text:"Descargar paquete (.zip)"});
-  bZip.addEventListener("click", async () => { bZip.disabled = true; try { const blob = await armarZip(); await guardarArchivo(nombreArchivo() + ".zip", blob, "application/zip"); cerrarInforme(); } finally { bZip.disabled = false; } });
+  bZip.addEventListener("click", async () => { if (!(await numeroListo())) return; bZip.disabled = true; try { const blob = await armarZip(); await guardarArchivo(nombreArchivo() + ".zip", blob, "application/zip"); cerrarInforme(); } finally { bZip.disabled = false; } });
   row.append(bZip);
   if (!IN_CLAUDE && navigator.canShare){
     const bSh = h("button",{class:"btn", type:"button", text:"Compartir"});
     bSh.addEventListener("click", async () => {
+      if (!(await numeroListo())) return;
       const blob = await armarZip(); const file = new File([blob], nombreArchivo() + ".zip", {type:"application/zip"});
       if (navigator.canShare({files:[file]})){ try { await navigator.share({files:[file], title:nombreArchivo()}); cerrarInforme(); } catch(e){} }
       else toast("Este teléfono no permite compartir archivos. Use Descargar.");
@@ -701,6 +760,12 @@ function exportJSON(){
     fotos: cur.fotos.map((f, i) => ({n: i+1, descripcion: f.desc, archivo: f.id ? fotoNombre(f, i) : null})),
     resultados: { estado: r.estado, nivel_dinamico_final: r.nd, abatimiento: r.abat, caudal_final: r.qf, caudal_especifico: r.qesp,
       chequeos: r.checks.map(c => ({indicador:c.n, valor:c.v, texto:c.f, criterio:c.crit, estado:c.e, comentario:c.c})), faltantes: r.falt.map(c => c.l) } };
+}
+async function numeroListo(){
+  if (!cur.n_prov) return true;
+  await confirmarNumeros();
+  if (cur.n_prov){ toast("Se necesita señal para asignar el N° de informe antes de enviarlo."); return false; }
+  return true;
 }
 function cerrarInforme(){ if (cur && !cur.cerrado){ cur.cerrado = new Date().toISOString(); guardar(true); toast("Informe enviado: ya no se puede borrar."); } }
 function fotoNombre(f, i){ return "fotos/" + String(i+1).padStart(2,"0") + " - " + (safeName(f.desc) || "foto") + ".jpg"; }
@@ -754,7 +819,7 @@ function renderInformes(v){
   const imp = h("input",{type:"file", accept:".json,application/json", "aria-label":"Importar informe"});
   imp.addEventListener("change", async () => {
     const f = imp.files && imp.files[0]; if (!f) return;
-    try { const j = JSON.parse(await f.text()); const inf = j.informe || j; if (!inf.datos) throw 0; inf.id = uid(); delete inf.cerrado; inf.datos.n_informe = siguienteNumero(); inf.fotos = (inf.fotos||[]).map(x => ({id:null, desc:x.desc})); cur = inf; guardar(true); toast("Informe importado (sin fotos)."); setTab("datos"); }
+    try { const j = JSON.parse(await f.text()); const inf = j.informe || j; if (!inf.datos) throw 0; inf.id = uid(); delete inf.cerrado; if (FIREBASE){ inf.datos.n_informe = PROV; inf.n_prov = true; setTimeout(confirmarNumeros, 50); } else inf.datos.n_informe = siguienteNumero(); inf.fotos = (inf.fotos||[]).map(x => ({id:null, desc:x.desc})); cur = inf; guardar(true); toast("Informe importado (sin fotos)."); setTab("datos"); }
     catch(e){ toast("El archivo no es un informe válido."); }
   });
   top.querySelector(".row").append(h("label",{class:"btn filebtn"}, "Importar .json", imp));
@@ -772,6 +837,7 @@ function renderInformes(v){
     if (!cerrado) del.addEventListener("click", () => {
       if (!del.dataset.c){ del.dataset.c = "1"; del.textContent = "¿Borrar? Toque otra vez"; setTimeout(() => { delete del.dataset.c; del.textContent = "Borrar"; }, 3000); return; }
       const inf = LS.get("bch_inf_" + x.id); if (inf) (inf.fotos||[]).forEach(f => f.id && fotoDel(f.id));
+      if (FIREBASE && inf && !inf.n_prov && inf.datos.n_informe){ const pend = LS.get("bch_liberar") || []; pend.push(inf.datos.n_informe); LS.set("bch_liberar", pend); setTimeout(confirmarNumeros, 50); }
       LS.del("bch_inf_" + x.id); guardarIndice(indice().filter(y => y.id !== x.id)); if (cur && cur.id === x.id) cur = null; actualizarHeader(); render();
     });
     const fecha = x.fecha ? x.fecha.split("-").reverse().join("-") : "sin fecha";
@@ -782,8 +848,8 @@ function renderInformes(v){
 
 /* ---------- ejemplo inicial ---------- */
 function ejemplo(){
-  const inf = nuevoInforme();
-  Object.assign(inf.datos, {n_informe:"EJEMPLO", tipo:"INFORME DE PUESTA EN MARCHA", fecha:"2026-12-01", objetivo:"Instalación nueva", cliente:"EJEMPLO · Cliente de prueba", pozo:"Pozo de prueba", comuna:"Talca", region:"Maule", tecnico1:"Técnico de ejemplo", ingeniero:"Ingeniero de ejemplo", fp:"0,86", kw_med:"49,8", horas_dia:"12", tarifa:"150",
+  const inf = nuevoInforme(); delete inf.n_prov;   // el ejemplo no consume número
+  Object.assign(inf.datos, {n_informe:"EJEMPLO", tipo:"INFORME DE PUESTA EN MARCHA", fecha:"2026-12-01", objetivo:"Instalación nueva", cliente:"EJEMPLO · Cliente de prueba", pozo:"Pozo de prueba", comuna:"Talca", region:"Maule", tecnico1:"Técnico de ejemplo", fp:"0,86", kw_med:"49,8", horas_dia:"12", tarifa:"150",
     b_marca:"KSB", b_modelo:"UPA 300 94/1", b_serie:"EJEMPLO-0001", b_etapas:"1", b_q:"102", b_h:"31,46", col_diam:'8"', col_largo:"58",
     m_marca:"KSB", m_modelo:"UMA S 45/21", m_serie:"EJEMPLO-0002", m_hp:"60", m_kw:"45", m_rpm:"2894", m_v:"380", m_in:"93,7", arranque:"Estrella-Triángulo",
     cab_lineas:"2", cab_largo:"64", cab_seccion:"3x16 mm²", mufa:"BCH", int_aut:"140", rele_t:"54", rele_asim:"5", temporizador:"5",
@@ -808,6 +874,7 @@ async function start(){
   // al abrir el link parte en Mis informes; si solo se recarga la página, vuelve a la pestaña en que estaba
   let t0 = null; try { t0 = sessionStorage.getItem("bch_tab"); } catch(e){}
   if (["datos","prueba","fotos","notas","res"].includes(t0)) setTab(t0); else verInformes();
+  confirmarNumeros(); window.addEventListener("online", confirmarNumeros);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && tab === "prueba") pedirWake(); if (document.visibilityState === "hidden") guardar(true); });
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol === "https:"){ try { navigator.serviceWorker.register("sw.js"); } catch(e){} }
 }

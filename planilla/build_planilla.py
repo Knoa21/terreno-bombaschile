@@ -104,7 +104,6 @@ campos = [
     ("utm_n", "Coordenada Norte", "m", ("decimal", 3500000, 8100000), "7 dígitos, sin puntos", 0),
     ("tecnico1", "Técnico responsable", "", None, "", 1),
     ("tecnico2", "Técnico de apoyo", "", None, "", 0),
-    ("ingeniero", "Ingeniero a cargo (firma el informe)", "", None, "Nombre completo del ingeniero responsable", 1),
     ("recibe", "Recibe por el cliente (nombre y cargo)", "", None, "Quien recibe conforme", 0),
     ("q_req", "Caudal requerido por el cliente", "L/s", ("decimal", 0, 1000), "", 0),
     ("horas_dia", "Horas de operación al día (estimadas)", "h", ("decimal", 0, 24), "Para estimar el consumo mensual", 0),
