@@ -784,16 +784,17 @@ function ejemplo(){
 }
 
 /* ---------- inicio ---------- */
+function verInformes(){ tab = "informes"; document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected","false")); render(); window.scrollTo(0,0); try { sessionStorage.setItem("bch_tab", "informes"); } catch(e){} }
 async function start(){
   await openDB();
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
   document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
-  $("#btnInformes").addEventListener("click", () => { tab = "informes"; document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected","false")); render(); window.scrollTo(0,0); });
+  $("#btnInformes").addEventListener("click", verInformes);
   const last = LS.get("bch_actual");
   if (!(last && abrir(last))){ cur = ejemplo(); guardar(true); toast("Se cargó un informe de ejemplo. Use Mis informes > Nuevo informe para empezar uno real."); }
-  let t0 = "datos"; try { t0 = sessionStorage.getItem("bch_tab") || "datos"; } catch(e){}
-  if (!["datos","prueba","fotos","notas","res"].includes(t0)) t0 = "datos";
-  setTab(t0);
+  // al abrir el link parte en Mis informes; si solo se recarga la página, vuelve a la pestaña en que estaba
+  let t0 = null; try { t0 = sessionStorage.getItem("bch_tab"); } catch(e){}
+  if (["datos","prueba","fotos","notas","res"].includes(t0)) setTab(t0); else verInformes();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && tab === "prueba") pedirWake(); if (document.visibilityState === "hidden") guardar(true); });
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol === "https:"){ try { navigator.serviceWorker.register("sw.js"); } catch(e){} }
 }
