@@ -3,7 +3,10 @@
 tablas simples, registro fotográfico y planilla de terreno al final), desde el paquete que exporta
 la app de terreno (formato bch-terreno/1).
 
-Uso:  python3 informe/generar.py <carpeta o .zip del paquete> [salida.html] [--anterior <paquete del informe anterior del mismo pozo>] [--ingeniero "Nombre del ingeniero a cargo, que firma"]
+Uso:  python3 informe/generar.py <carpeta o .zip del paquete> [salida.html] [--anterior <paquete del informe anterior del mismo pozo>]
+          [--ingeniero "Nombre del ingeniero a cargo, que firma"] [--oficina datos_oficina.json]
+      --oficina: datos que completa el ingeniero y no el técnico (sumer_min, curva_q1..5, curva_h1..5, ingeniero, etc.).
+                 Ejemplo en informe/oficina_ejemplo.json. Reemplazan a los del paquete.
 Luego: node informe/a_pdf.js salida.html salida.pdf
 """
 import base64, html, json, math, os, sys, zipfile, datetime
@@ -27,6 +30,11 @@ TRABAJOS = {
 # ---------- utilidades ----------
 def esc(x):
     return html.escape("" if x is None else str(x))
+
+
+def es_inf(s):
+    """El megger marca INF: la aislación está sobre la escala del instrumento."""
+    return str(s or "").strip().lower() in ("inf", "∞", "infinito")
 
 
 def num(s):
@@ -142,11 +150,28 @@ def grafico(puntos, titulo_x, ancho=600, alto=210, ref=None):
 
 
 # ---------- armado ----------
-def generar(ruta, anterior=None, ingeniero=None):
+def recalcular_sumergencia(D, res):
+    """Con la sumergencia mínima del fabricante (dato de oficina) se rehace ese chequeo, que la app calcula con 5 m."""
+    smin = num(D.get("sumer_min"))
+    if smin is None:
+        return
+    for c in res.get("chequeos", []):
+        if c["indicador"].startswith("Sumergencia"):
+            v = c.get("valor")
+            c["criterio"] = f"≥ {fmt(smin, 1 if smin % 1 else 0)} m"
+            if v is not None:
+                c["estado"] = "Cumple" if v >= smin else "Observación" if v >= smin - 2 else "No cumple"
+            c["comentario"] = " ".join(x for x in (c.get("comentario") or "").split(". ") if "Sin dato del fabricante" not in x).strip()
+
+
+def generar(ruta, anterior=None, ingeniero=None, oficina=None):
     P = Paquete(ruta)
     J = P.j
     inf, res = J["informe"], J["resultados"]
     D = inf["datos"]
+    if oficina:     # datos de ingeniería que agrega la oficina
+        D.update({k: v for k, v in oficina.items() if not k.startswith("_") and v not in (None, "")})
+        recalcular_sumergencia(D, res)
     if ingeniero:   # lo define la oficina al generar (el técnico no lo llena)
         D["ingeniero"] = ingeniero
     d = lambda k: (str(D.get(k)).strip() if D.get(k) not in (None, "") else "")
@@ -220,11 +245,22 @@ def generar(ruta, anterior=None, ingeniero=None):
     s2 = []
     if d("col_largo"):
         diam = d("col_diam").replace('"', "")
-        s2.append(f"El grupo motobomba se instaló con columna de {esc(d('col_mat').lower() or 'acero')}" + (f" de {esc(diam)}\"" if diam else "")
-                  + f", con una longitud total de {esc(d('col_largo'))} m" + (f", quedando la bomba a {esc(d('prof_bomba'))} m de profundidad" if d("prof_bomba") else "") + ".")
+        mat = esc(d('col_mat').lower() or 'acero')
+        prof = f", quedando la bomba a {esc(d('prof_bomba'))} m de profundidad" if d("prof_bomba") else ""
+        if d("col_largo2"):
+            diam2 = d("col_diam2").replace('"', "")
+            tot = fmt((n("col_largo") or 0) + (n("col_largo2") or 0), 1).replace(",0", "")
+            s2.append(f"El grupo motobomba se instaló con columna de {mat} en dos tramos: {esc(diam)}\" en {esc(d('col_largo'))} m y luego {esc(diam2)}\" en {esc(d('col_largo2'))} m, "
+                      f"con una longitud total de {tot} m{prof}.")
+        else:
+            s2.append(f"El grupo motobomba se instaló con columna de {mat}" + (f" de {esc(diam)}\"" if diam else "")
+                      + f", con una longitud total de {esc(d('col_largo'))} m{prof}.")
     if d("cab_largo"):
         lin = d("cab_lineas")
-        s2.append(f"El cable de fuerza se dispuso en {'una línea' if lin in ('', '1') else esc(lin) + ' líneas'} de {esc(d('cab_largo'))} m de longitud, con sección de {esc(d('cab_seccion'))}"
+        sec_txt = f"con sección de {esc(d('cab_seccion'))}" if not d("cab_seccion2") or d("cab_seccion2") == d("cab_seccion") else \
+            f"una línea de {esc(d('cab_seccion'))} y la otra de {esc(d('cab_seccion2'))}"
+        tipo_c = f" tipo {esc(d('cab_tipo'))}" if d("cab_tipo") else ""
+        s2.append(f"El cable de fuerza{tipo_c} se dispuso en {'una línea' if lin in ('', '1') else esc(lin) + ' líneas'} de {esc(d('cab_largo'))} m de longitud, {sec_txt}"
                   + (f" y mufa {esc(d('mufa'))}" if d("mufa") else "") + ".")
     if s2:
         partes.append(" ".join(s2))
@@ -252,6 +288,8 @@ def generar(ruta, anterior=None, ingeniero=None):
 
     # ===== 4. PUESTA EN MARCHA / MEDICIONES =====
     def ais(k):
+        if es_inf(D.get(k)):
+            return "∞"
         v = n(k)
         if v is None:
             return "–"
@@ -332,7 +370,8 @@ def generar(ruta, anterior=None, ingeniero=None):
         if A["modo_h"] == "presion":
             filas_h.append(("Presión en la boca del pozo", A["p"] * 10.197, f"{fmt(A['p'],1)} bar; ya incluye la impulsión hasta el estanque"))
         if A["hf_col"] is not None:
-            filas_h.append(("Pérdidas de carga en la columna", A["hf_col"], f"{fmt(n('col_largo') or A['pb'],0)} m de {dia('col_diam')}{mat('col_mat')} + 10 % por codos y válvulas"))
+            tramo2 = f" y {fmt(n('col_largo2'),0)} m de {dia('col_diam2')}" if (n("col_largo2") and d("col_diam2")) else ""
+            filas_h.append(("Pérdidas de carga en la columna", A["hf_col"], f"{fmt(n('col_largo') or A['pb'],0)} m de {dia('col_diam')}{tramo2}{mat('col_mat')} + 10 % por codos y válvulas"))
         else:
             filas_h.append(("Pérdidas de carga en la columna", None, "falta diámetro o largo de la columna"))
         if A["modo_h"] == "desnivel":
@@ -387,7 +426,7 @@ def generar(ruta, anterior=None, ingeniero=None):
 
     # ===== HISTORIAL DEL POZO (v1.1) =====
     if anterior:
-        h.append(historial(sec, anterior, d, n, res, A))
+        h.append(historial(sec, anterior, d, n, res, A, D))
         sec += 1
 
     # ===== HALLAZGOS (inspección) =====
@@ -436,14 +475,17 @@ def generar(ruta, anterior=None, ingeniero=None):
 <style>{css}</style></head><body><script type="application/json" id="meta">{meta}</script>{"".join(h)}<template id="hoja">{hoja}</template></body></html>'''
 
 
-def historial(sec, ruta_ant, d, n, res, A):
+def historial(sec, ruta_ant, d, n, res, A, D):
     """Compara con el informe anterior del mismo pozo (otro paquete .zip o carpeta de la app)."""
     Jp = Paquete(ruta_ant).j
     Dp, Rp = Jp["informe"]["datos"], Jp["resultados"]
     dp = lambda k: (str(Dp.get(k)).strip() if Dp.get(k) not in (None, "") else "")
     np_ = lambda k: num(Dp.get(k))
     Ap = AN.calcular(dp, np_, Rp, Rp.get("chequeos", []))
-    amin = lambda nn: min([x for x in (nn(k) for k in ("a12", "a23", "a31", "a1t", "a2t", "a3t")) if x is not None] or [None]) if any(nn(k) is not None for k in ("a12", "a23", "a31", "a1t", "a2t", "a3t")) else None
+    def amin(nn, raw):   # INF = sobre la escala: se toma la escala del megger de ese informe
+        xs = [nn("megger_max") if es_inf(raw.get(k)) else nn(k) for k in ("a12", "a23", "a31", "a1t", "a2t", "a3t")]
+        xs = [x for x in xs if x is not None]
+        return min(xs) if xs else None
     def desb(I):
         if any(x is None for x in I): return None
         m = sum(I) / 3
@@ -455,7 +497,7 @@ def historial(sec, ruta_ant, d, n, res, A):
         ("Caudal específico (L/s/m)", Ap["qesp"], A["qesp"], 2, "%"),
         ("Corriente promedio (A)", Ap["iavg"], A["iavg"], 1, "%"),
         ("Desbalance de corriente (%)", (desb(Ap["I"]) or 0) * 100 if desb(Ap["I"]) is not None else None, (desb(A["I"]) or 0) * 100 if desb(A["I"]) is not None else None, 1, "pp"),
-        ("Aislación mínima (MΩ)", amin(np_), amin(n), 0, "%"),
+        ("Aislación mínima (MΩ)", amin(np_, Dp), amin(n, D), 0, "%"),
     ]
     def var(a, b, modo):
         if a is None or b is None: return "–"
@@ -493,11 +535,11 @@ def planilla(d, prueba_rows, recup, logo, tipo, qf):
         f'<tr><td class="l chico" colspan="2">Personal Responsable :</td>{V(esc(" - ".join(x for x in [d("tecnico1"), d("tecnico2")] if x)), 3)}<td class="l">Ingeniero :</td>{V(v("ingeniero"))}</tr>',
         f'<tr><td class="l b" colspan="2">Bomba Sumergible</td>{V(v("b_marca"))}{L("Modelo")}{V(v("b_modelo"))}{L("N° serie")}{V(v("b_serie"))}</tr>',
         f'<tr><td class="l" colspan="2">Nº Etapas</td>{V(v("b_etapas"))}{L("Q óptimo (l/seg)")}{V(v("b_q"))}{L("H ópt. (mts)")}{V(v("b_h"))}</tr>',
-        f'<tr><td class="l" colspan="2">Diámetro Columna</td>{V(v("col_diam"))}{L("Largo Columna")}{V(v("col_largo","m"))}{L("Prof. bomba")}{V(v("prof_bomba","m"))}</tr>',
+        f'<tr><td class="l" colspan="2">Diámetro Columna</td>{V(esc(" / ".join(x for x in (d("col_diam"), d("col_diam2") if d("col_largo2") else "") if x)))}{L("Largo Columna")}{V(esc(" + ".join(x for x in (d("col_largo"), d("col_largo2")) if x) + " m") if d("col_largo") else "")}{L("Prof. bomba")}{V(v("prof_bomba","m"))}</tr>',
         f'<tr><td class="l b" colspan="2">Motor Marca</td>{V(v("m_marca"))}{L("Modelo")}{V(v("m_modelo"))}{L("N° serie")}{V(v("m_serie"))}</tr>',
         f'<tr><td class="l" colspan="2">Hp</td>{V(v("m_hp"))}{L("Kw")}{V(v("m_kw"))}{L("R.P.M.")}{V(v("m_rpm"))}</tr>',
         f'<tr><td class="l" colspan="2">Tensión (Volt)</td>{V(v("m_v"))}{L("Corriente Nominal (A)")}{V(v("m_in"))}{L("Arranque")}{V(v("arranque"))}</tr>',
-        f'<tr><td class="l" colspan="2">Cables</td>{V((v("cab_lineas") + "x" + v("cab_largo","m")) if d("cab_largo") else "")}{L("Sección cables")}{V(v("cab_seccion"))}{L("Tipo Mufa")}{V(v("mufa"))}</tr>',
+        f'<tr><td class="l" colspan="2">Cables</td>{V((v("cab_lineas") + "x" + v("cab_largo","m")) if d("cab_largo") else "")}{L("Sección cables")}{V(esc(" / ".join(x for x in (d("cab_seccion"), d("cab_seccion2")) if x) + (" " + d("cab_tipo") if d("cab_tipo") else "")))}{L("Tipo Mufa")}{V(v("mufa"))}</tr>',
         f'<tr class="t"><td class="b">Parámetros</td>{L("Voltaje L1-L2")}{V(v("v12","V"))}{L("L2-L3")}{V(v("v23","V"))}{L("L3-L1")}{V(v("v31","V"))}</tr>',
         f'<tr><td class="b">Eléctricos</td>{L("L1-N")}{V(v("v1n","V"))}{L("L2-N")}{V(v("v2n","V"))}{L("L3-N")}{V(v("v3n","V"))}</tr>',
         f'<tr><td></td>{L("Amperaje L1")}{V(v("i1","A"))}{L("L2")}{V(v("i2","A"))}{L("L3")}{V(v("i3","A"))}</tr>',
@@ -546,9 +588,12 @@ if __name__ == "__main__":
     ing = None
     if "--ingeniero" in args:
         i = args.index("--ingeniero"); ing = args[i + 1]; del args[i:i + 2]
+    ofi = None
+    if "--oficina" in args:
+        i = args.index("--oficina"); ofi = json.load(open(args[i + 1], encoding="utf-8")); del args[i:i + 2]
     if not args:
         sys.exit(__doc__)
     salida = args[1] if len(args) > 1 else "informe.html"
     with open(salida, "w", encoding="utf-8") as f:
-        f.write(generar(args[0], ant, ing))
+        f.write(generar(args[0], ant, ing, ofi))
     print("Listo:", salida)

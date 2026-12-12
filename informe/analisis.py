@@ -54,10 +54,13 @@ def calcular(d, n, res, chequeos):
     nd, qf = res.get("nivel_dinamico_final"), res.get("caudal_final")
     abat, qesp = res.get("abatimiento"), res.get("caudal_especifico")
     p = n("p_desc")
-    pb = n("prof_bomba") if n("prof_bomba") is not None else n("col_largo")
+    lcol = n("col_largo") + (n("col_largo2") or 0) if n("col_largo") is not None else None
+    pb = n("prof_bomba") if n("prof_bomba") is not None else lcol
     # altura dinámica total = nivel dinámico + pérdidas en la columna + (presión en la boca del pozo, que ya incluye
     # la impulsión hasta el tranque o estanque) o, sin manómetro, + desnivel hasta la descarga + pérdidas en la impulsión
     hf_col = perdida_hw(qf, pulg(d("col_diam")), n("col_largo") or pb, d("col_mat"))
+    if hf_col is not None and n("col_largo2") and pulg(d("col_diam2")):   # columna con un segundo diámetro
+        hf_col += perdida_hw(qf, pulg(d("col_diam2")), n("col_largo2"), d("col_mat"))
     hf_imp = perdida_hw(qf, pulg(d("imp_diam")), n("imp_largo"), d("imp_mat"))
     z = n("z_desc")
     if nd is not None and p is not None:
@@ -84,7 +87,7 @@ def calcular(d, n, res, chequeos):
     return dict(nd=nd, qf=qf, abat=abat, qesp=qesp, p=p, hdin=hdin, hf_col=hf_col, hf_imp=hf_imp, z=z, modo_h=modo_h, V=V, I=I, vavg=vavg, iavg=iavg, fp=fp, pel=pel,
                 pel_medida=bool(n("kw_med")), phid=phid, efic=efic, carga=carga, kwh_m3=kwh_m3, kwh_mes=kwh_mes, costo=costo,
                 horas=horas, pb=pb, curva=curva, n_est=n("n_est"), prof_pozo=n("prof_pozo"), sumer_min=n("sumer_min"),
-                diam_pozo=d("diam_pozo").replace('"', "").strip(), col_diam=d("col_diam").replace('"', "").strip())
+                diam_pozo=d("diam_pozo").replace('"', "").strip(), col_diam=" / ".join(x for x in (d("col_diam").replace('"', "").strip(), d("col_diam2").replace('"', "").strip() if n("col_largo2") else "") if x))
 
 
 # ---------------------------------------------------------------- gráfico 1: descenso + recuperación
@@ -171,7 +174,7 @@ def esquema_pozo(a, ancho=300, alto=446):
         g.append(f'<rect x="{cx-8}" y="{Y(a["pb"])+16:.1f}" width="16" height="16" fill="{MARINO}"/>')
     # diámetros
     if a.get("col_diam") and a["pb"] is not None:
-        g.append(f'<text x="{cx-6}" y="{mt-16}" text-anchor="end">Columna Ø {a["col_diam"]}″</text>')
+        g.append(f'<text x="{cx-6}" y="{mt-16}" text-anchor="end">Columna Ø {a["col_diam"].replace(" / ", "″ / ")}″</text>')
     if a.get("diam_pozo"):
         yb = Y(prof) + 12
         g.append(f'<line x1="{x0}" x2="{x1}" y1="{yb:.1f}" y2="{yb:.1f}" stroke="#000" stroke-width=".6" marker-start="url(#fl)" marker-end="url(#fl)"/>'

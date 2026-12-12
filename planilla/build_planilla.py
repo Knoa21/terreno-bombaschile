@@ -52,7 +52,10 @@ listas = {
     "lst_arranque": ["Directo", "Estrella-Triángulo", "Partidor suave", "Variador de frecuencia"],
     "lst_seccion": ["3x2,5 mm²", "3x4 mm²", "3x6 mm²", "3x10 mm²", "3x16 mm²", "3x25 mm²", "3x35 mm²",
                     "3x50 mm²", "3x70 mm²", "3x95 mm²", "3x120 mm²", "3x14 AWG", "3x12 AWG", "3x10 AWG",
-                    "3x8 AWG", "3x6 AWG", "3x4 AWG", "3x2 AWG", "3x1/0 AWG", "3x2/0 AWG"],
+                    "3x8 AWG", "3x6 AWG", "3x4 AWG", "3x2 AWG", "3x1/0 AWG", "3x2/0 AWG",
+                    "4x4 mm²", "4x6 mm²", "4x10 mm²", "4x16 mm²", "4x25 mm²", "4x35 mm²", "4x50 mm²", "4x70 mm²", "4x95 mm²",
+                    "4x12 AWG", "4x10 AWG", "4x8 AWG", "4x6 AWG", "4x4 AWG", "4x2 AWG", "4x1/0 AWG"],
+    "lst_cable": ["Plano drincable", "RV-K", "Goma H07RN-F"],
     "lst_mufa": ["BCH", "Termocontraíble", "Resina", "Kit comercial", "Otra"],
     "lst_nivel": ["Electrodos", "Peras de nivel", "Transductor de nivel", "No tiene"],
     "lst_sino": ["Sí", "No"],
@@ -115,22 +118,12 @@ campos = [
     ("b_etapas", "N° de etapas", "", ("whole", 1, 50), "", 0),
     ("b_q", "Caudal de diseño", "L/s", ("decimal", 0.1, 1000), "Punto de operación", 1),
     ("b_h", "Altura de diseño", "m.c.a.", ("decimal", 1, 800), "Punto de operación", 1),
-    ("curva_q1", "Curva del fabricante: caudal punto 1", "L/s", ("decimal", 0, 1000), "Del catálogo, de menor a mayor caudal (mínimo 3 puntos)", 0),
-    ("curva_h1", "Curva del fabricante: altura punto 1", "m", ("decimal", 0, 1000), "", 0),
-    ("curva_q2", "Curva del fabricante: caudal punto 2", "L/s", ("decimal", 0, 1000), "", 0),
-    ("curva_h2", "Curva del fabricante: altura punto 2", "m", ("decimal", 0, 1000), "", 0),
-    ("curva_q3", "Curva del fabricante: caudal punto 3", "L/s", ("decimal", 0, 1000), "", 0),
-    ("curva_h3", "Curva del fabricante: altura punto 3", "m", ("decimal", 0, 1000), "", 0),
-    ("curva_q4", "Curva del fabricante: caudal punto 4", "L/s", ("decimal", 0, 1000), "", 0),
-    ("curva_h4", "Curva del fabricante: altura punto 4", "m", ("decimal", 0, 1000), "", 0),
-    ("curva_q5", "Curva del fabricante: caudal punto 5", "L/s", ("decimal", 0, 1000), "", 0),
-    ("curva_h5", "Curva del fabricante: altura punto 5", "m", ("decimal", 0, 1000), "", 0),
-    ("col_diam", "Diámetro de columna", "pulg", ("listw", "lst_pulg"), "", 0),
+    ("col_diam", "Diámetro de columna, tramo 1", "pulg", ("listw", "lst_pulg"), "Si toda la columna es de un diámetro, use solo el tramo 1", 0),
+    ("col_largo", "Largo de columna, tramo 1", "m", ("decimal", 1, 800), "", 1),
+    ("col_diam2", "Diámetro de columna, tramo 2", "pulg", ("listw", "lst_pulg"), "Solo si la columna cambia de diámetro (ej.: 4\" y luego 3\")", 0),
+    ("col_largo2", "Largo de columna, tramo 2", "m", ("decimal", 1, 800), "", 0),
     ("col_mat", "Material de columna", "", ("listw", "lst_matcol"), "", 0),
-    ("col_largo", "Largo de columna", "m", ("decimal", 1, 800), "", 1),
-    ("prof_bomba", "Profundidad de instalación de la bomba", "m", ("decimal", 1, 800), "Si queda vacío se usa el largo de columna", 0),
-    ("sumer_min", "Sumergencia mínima requerida por el fabricante", "m", ("decimal", 0, 100), "Del catálogo de la bomba o motor. Si queda vacío se usa 5 m", 0),
-    ("retencion", "Válvula de retención instalada", "", ("list", "lst_sino"), "", 0),
+    ("prof_bomba", "Profundidad de instalación de la bomba", "m", ("decimal", 1, 800), "Si queda vacío se usa el largo total de la columna", 0),
     (S, "3. MOTOR"),
     ("m_marca", "Marca motor", "", ("listw", "lst_marca"), "", 1),
     ("m_modelo", "Modelo motor", "", None, "", 1),
@@ -144,7 +137,9 @@ campos = [
     (S, "4. CABLES"),
     ("cab_lineas", "N° de líneas de cable", "", ("whole", 1, 4), "1 o 2 normalmente", 0),
     ("cab_largo", "Largo de cada línea", "m", ("decimal", 1, 1000), "", 0),
-    ("cab_seccion", "Sección", "", ("listw", "lst_seccion"), "Puede escribir otra", 0),
+    ("cab_tipo", "Tipo de cable", "", ("listw", "lst_cable"), "", 0),
+    ("cab_seccion", "Sección línea 1", "", ("listw", "lst_seccion"), "Puede escribir otra", 0),
+    ("cab_seccion2", "Sección línea 2", "", ("listw", "lst_seccion"), "Solo si hay 2 líneas y es distinta (ej.: 3x10 AWG y 4x10 AWG)", 0),
     ("mufa", "Tipo de mufa", "", ("listw", "lst_mufa"), "", 0),
     (S, "5. TABLERO Y PROTECCIONES"),
     ("int_aut", "Interruptor automático", "A", ("decimal", 1, 5000), "", 0),
@@ -167,17 +162,17 @@ campos = [
     ("i2", "Corriente L2", "A", ("decimal", 0, 3000), "", 1),
     ("i3", "Corriente L3", "A", ("decimal", 0, 3000), "", 1),
     ("kw_med", "Potencia activa medida", "kW", ("decimal", 0, 2000), "Opcional", 0),
-    ("fp", "Factor de potencia", "", ("decimal", 0, 1), "Entre 0 y 1, del analizador o pinza de potencia", 1),
+    ("fp", "Factor de potencia", "", ("decimal", 0, 1), "Opcional. Entre 0 y 1, del analizador o pinza de potencia", 0),
     ("giro", "Sentido de giro verificado", "", ("list", "lst_sino"), "", 0),
     (S, "7. AISLACIÓN (megger, motor + cable desde tablero)"),
     ("megger_v", "Voltaje de prueba del megger", "V", ("listw", "lst_megger"), "", 1),
-    ("megger_max", "Escala máxima del megger", "MΩ", ("decimal", 1, 1000000), "Si marca infinito, anote este valor", 1),
-    ("a12", "Aislación L1-L2", "MΩ", ("decimal", 0, 1000000), "Número, no 'INF'", 1),
-    ("a23", "Aislación L2-L3", "MΩ", ("decimal", 0, 1000000), "", 1),
-    ("a31", "Aislación L3-L1", "MΩ", ("decimal", 0, 1000000), "", 1),
-    ("a1t", "Aislación L1-Tierra", "MΩ", ("decimal", 0, 1000000), "", 1),
-    ("a2t", "Aislación L2-Tierra", "MΩ", ("decimal", 0, 1000000), "", 1),
-    ("a3t", "Aislación L3-Tierra", "MΩ", ("decimal", 0, 1000000), "", 1),
+    ("megger_max", "Escala máxima del megger", "MΩ", ("decimal", 1, 1000000), "Valor tope del instrumento a ese voltaje", 1),
+    ("a12", "Aislación L1-L2", "MΩ", ("megohm",), "Número, o INF si el megger marca infinito", 1),
+    ("a23", "Aislación L2-L3", "MΩ", ("megohm",), "Número o INF", 1),
+    ("a31", "Aislación L3-L1", "MΩ", ("megohm",), "Número o INF", 1),
+    ("a1t", "Aislación L1-Tierra", "MΩ", ("megohm",), "Número o INF", 1),
+    ("a2t", "Aislación L2-Tierra", "MΩ", ("megohm",), "Número o INF", 1),
+    ("a3t", "Aislación L3-Tierra", "MΩ", ("megohm",), "Número o INF", 1),
     (S, "8. POZO Y PRUEBA DE BOMBEO"),
     ("prof_pozo", "Profundidad del pozo", "m", ("decimal", 1, 1500), "", 0),
     ("diam_pozo", "Diámetro del pozo", "pulg", ("listw", "lst_pulg"), "", 0),
@@ -194,6 +189,18 @@ campos = [
     ("agua", "Aspecto del agua", "", ("list", "lst_agua"), "", 0),
     (S, "9. OBSERVACIONES"),
     ("obs", "Observaciones del técnico", "", None, "Texto libre", 0),
+    (S, "10. DATOS DE INGENIERÍA (los completa la oficina, no el técnico)"),
+    ("sumer_min", "Sumergencia mínima requerida por el fabricante", "m", ("decimal", 0, 100), "Del catálogo de la bomba o motor. Si queda vacío se usa 5 m", 0),
+    ("curva_q1", "Curva del fabricante: caudal punto 1", "L/s", ("decimal", 0, 1000), "Del catálogo, de menor a mayor caudal (mínimo 3 puntos)", 0),
+    ("curva_h1", "Curva del fabricante: altura punto 1", "m", ("decimal", 0, 1000), "", 0),
+    ("curva_q2", "Curva del fabricante: caudal punto 2", "L/s", ("decimal", 0, 1000), "", 0),
+    ("curva_h2", "Curva del fabricante: altura punto 2", "m", ("decimal", 0, 1000), "", 0),
+    ("curva_q3", "Curva del fabricante: caudal punto 3", "L/s", ("decimal", 0, 1000), "", 0),
+    ("curva_h3", "Curva del fabricante: altura punto 3", "m", ("decimal", 0, 1000), "", 0),
+    ("curva_q4", "Curva del fabricante: caudal punto 4", "L/s", ("decimal", 0, 1000), "", 0),
+    ("curva_h4", "Curva del fabricante: altura punto 4", "m", ("decimal", 0, 1000), "", 0),
+    ("curva_q5", "Curva del fabricante: caudal punto 5", "L/s", ("decimal", 0, 1000), "", 0),
+    ("curva_h5", "Curva del fabricante: altura punto 5", "m", ("decimal", 0, 1000), "", 0),
 ]
 
 r = 6
@@ -216,6 +223,9 @@ def dv_for(spec):
     elif t == "whole":
         dv = DataValidation(type="whole", operator="between", formula1=str(spec[1]), formula2=str(spec[2]), allow_blank=True)
         dv.error = f"Ingrese un número entero entre {spec[1]} y {spec[2]}."
+    elif t == "megohm":
+        dv = DataValidation(type="custom", formula1=f'OR(ISNUMBER({spec[1]}),UPPER({spec[1]})="INF")', allow_blank=True)
+        dv.error = "Ingrese un número en MΩ, o INF si el megger marca infinito."
     elif t == "date":
         dv = DataValidation(type="date", operator="greaterThan", formula1="43831", allow_blank=True)
         dv.error = "Ingrese una fecha válida."
@@ -257,7 +267,7 @@ for c in campos:
     if key == "utm_e" or key == "utm_n":
         b.number_format = "#,##0"
     if val:
-        dv_for(val).add(b.coordinate)
+        dv_for((val[0], b.coordinate) if val[0] == "megohm" else val).add(b.coordinate)
     name(key, f"Datos!$B${r}")
     if req:
         req_rows.append(r)
@@ -320,7 +330,7 @@ P.freeze_panes = "A5"
 R = wb.create_sheet("Recuperación", 2)
 R.sheet_properties.tabColor = "2E75B6"
 R["A1"] = "PRUEBA DE BOMBEO: RECUPERACIÓN"; R["A1"].font = f_title
-R["A2"] = "Opcional. Tiempo contado desde que se apaga la bomba."; R["A2"].font = f_small
+R["A2"] = "Obligatoria al menos hasta los 10 minutos. Tiempo contado desde que se apaga la bomba."; R["A2"].font = f_small
 for i, (hd, w) in enumerate(zip(["Tiempo (min)", "Nivel (m)", "Observación", "Revisión automática"], [11, 11, 26, 30]), start=1):
     c = R.cell(row=4, column=i, value=hd); c.font = f_head; c.fill = fill_head; c.alignment = wrap; c.border = box
     R.column_dimensions[c.column_letter].width = w
@@ -339,6 +349,7 @@ R_LAST = 5 + len(rt) - 1
 dv2 = DataValidation(type="decimal", operator="between", formula1="0", formula2="1500", allow_blank=True)
 dv2.error = "Ingrese el nivel en metros, sin unidad."; dv2.showErrorMessage = True
 R.add_data_validation(dv2); dv2.add(f"B5:B{R_LAST}")
+R.conditional_formatting.add("B5:B15", FormulaRule(formula=['ISBLANK(B5)'], fill=PatternFill("solid", fgColor="F8CBAD")))
 R.conditional_formatting.add(f"D5:D{R_LAST}", FormulaRule(formula=['D5<>""'], fill=PatternFill("solid", fgColor="F8CBAD")))
 name("rc_t", f"Recuperación!$A$5:$A${R_LAST}")
 name("rc_n", f"Recuperación!$B$5:$B${R_LAST}")
@@ -434,17 +445,18 @@ calc = [
     ("Caudal específico (L/s/m)", '=IF(OR(calc_q="",calc_abat="",N(calc_abat)<=0),"",calc_q/calc_abat)', "0.00", "calc_qesp"),
     ("Variación del nivel en las últimas 3 lecturas (m)",
      '=IF(calc_nlect<3,"",MAX(INDEX(pr_n,MATCH(9.99E+307,pr_n)-2):INDEX(pr_n,MATCH(9.99E+307,pr_n)))-MIN(INDEX(pr_n,MATCH(9.99E+307,pr_n)-2):INDEX(pr_n,MATCH(9.99E+307,pr_n))))', "0.00", "calc_var"),
-    ("Profundidad de la bomba usada (m)", '=IF(prof_bomba<>"",prof_bomba,IF(col_largo<>"",col_largo,""))', "0.0", "calc_pb"),
+    ("Profundidad de la bomba usada (m)", '=IF(prof_bomba<>"",prof_bomba,IF(col_largo<>"",col_largo+N(col_largo2),""))', "0.0", "calc_pb"),
     ("Voltaje promedio L-L (V)", '=IF(COUNT(v12,v23,v31)<3,"",AVERAGE(v12,v23,v31))', "0.0", "calc_vavg"),
     ("Corriente promedio (A)", '=IF(COUNT(i1,i2,i3)<3,"",AVERAGE(i1,i2,i3))', "0.0", "calc_iavg"),
     ("Corriente de referencia para el relé (A)", '=IF(OR(m_in="",arranque=""),"",IF(arranque="Estrella-Triángulo",m_in/SQRT(3),m_in))', "0.0", "calc_iref"),
-    ("Aislación mínima (MΩ)", '=IF(COUNT(a12,a23,a31,a1t,a2t,a3t)=0,"",MIN(a12,a23,a31,a1t,a2t,a3t))', "General", "calc_amin"),
+    ("Aislación mínima (MΩ)", '=IF(COUNTA(a12,a23,a31,a1t,a2t,a3t)=0,"",IF(COUNT(a12,a23,a31,a1t,a2t,a3t)=0,IF(megger_max<>"",megger_max,"INF"),MIN(a12,a23,a31,a1t,a2t,a3t)))', "General", "calc_amin"),
     ("Diámetro de columna (pulg)", '=IF(col_diam="","",IFERROR(VALUE(SUBSTITUTE(col_diam,CHAR(34),"")),""))', "0.0", "calc_dcol"),
-    ("Pérdidas de carga en la columna, Hazen-Williams + 10 % singulares (m)", '=IF(OR(calc_q="",calc_dcol="",calc_pb=""),"",1.1*10.67*IF(col_largo<>"",col_largo,calc_pb)*(calc_q/1000)^1.852/(IFERROR(INDEX({120,120,150,150,140,140},MATCH(col_mat,{"Acero galvanizado","Acero negro","PVC","HDPE","Manguera flexible","Acero inoxidable"},0)),120)^1.852*(calc_dcol*0.0254)^4.87))', "0.0", "calc_hfcol"),
+    ("Diámetro de columna tramo 2 (pulg)", '=IF(col_diam2="","",IFERROR(VALUE(SUBSTITUTE(col_diam2,CHAR(34),"")),""))', "0.0", "calc_dcol2"),
+    ("Pérdidas de carga en la columna, Hazen-Williams + 10 % singulares (m)", '=IF(OR(calc_q="",calc_dcol="",calc_pb=""),"",1.1*10.67*(calc_q/1000)^1.852/IFERROR(INDEX({120,120,150,150,140,140},MATCH(col_mat,{"Acero galvanizado","Acero negro","PVC","HDPE","Manguera flexible","Acero inoxidable"},0)),120)^1.852*(IF(col_largo<>"",col_largo,calc_pb)/(calc_dcol*0.0254)^4.87+IF(AND(calc_dcol2<>"",col_largo2<>""),col_largo2/(N(calc_dcol2)*0.0254)^4.87,0)))', "0.0", "calc_hfcol"),
     ("Diámetro de impulsión (pulg)", '=IF(imp_diam="","",IFERROR(VALUE(SUBSTITUTE(imp_diam,CHAR(34),"")),""))', "0.0", "calc_dimp"),
     ("Pérdidas de carga en la impulsión, Hazen-Williams + 10 % singulares (m)", '=IF(OR(calc_q="",calc_dimp="",imp_largo=""),"",1.1*10.67*imp_largo*(calc_q/1000)^1.852/(IFERROR(INDEX({120,120,150,150,140,140},MATCH(imp_mat,{"Acero galvanizado","Acero negro","PVC","HDPE","Manguera flexible","Acero inoxidable"},0)),120)^1.852*(calc_dimp*0.0254)^4.87))', "0.0", "calc_hfimp"),
     ("Altura dinámica total estimada (m)", '=IF(calc_nd="","",IF(p_desc<>"",calc_nd+p_desc*10.197+N(calc_hfcol),IF(z_desc<>"",calc_nd+N(calc_hfcol)+z_desc+N(calc_hfimp),"")))', "0.0", "calc_h"),
-    ("Campos obligatorios vacíos", '=SUMPRODUCT((dat_req=1)*(dat_val=""))', "0", "calc_falta"),
+    ("Campos obligatorios vacíos", '=SUMPRODUCT((dat_req=1)*(dat_val=""))+IF(INDEX(rc_n,11)="",1,0)', "0", "calc_falta"),
 ]
 row = 7
 for lab, f, fmt, nm in calc:
@@ -452,7 +464,7 @@ for lab, f, fmt, nm in calc:
     Rs.cell(row=row, column=2).fill = fill_calc
     name(nm, f"Resultados!$B${row}")
     row += 1
-Rs.cell(row=row - 1, column=3, value='=IF(calc_falta>0,"Complete las celdas rojas en Datos","")').font = Font(name=F, size=10, bold=True, color="C00000")
+Rs.cell(row=row - 1, column=3, value='=IF(calc_falta>0,"Complete las celdas rojas en Datos"&IF(INDEX(rc_n,11)=""," y la recuperación hasta los 10 min",""),"")').font = Font(name=F, size=10, bold=True, color="C00000")
 
 row += 1
 sec(row, "CHEQUEOS"); row += 1
@@ -532,9 +544,9 @@ lines = [
     ("Cómo llenarla", f_bold),
     ("1. Datos: llene las celdas amarillas, de arriba hacia abajo. Las que tienen * son obligatorias y se ponen rojas mientras estén vacías.", f_norm),
     ("2. Escriba solo números en las mediciones, sin unidad (la unidad está en la columna de al lado). Ej.: 392,6 y no '392,6 V'.", f_norm),
-    ("3. Aislación: si el megger marca infinito, anote la escala máxima del instrumento (ej. 2000) y su voltaje de prueba.", f_norm),
+    ("3. Aislación: si el megger marca infinito, escriba INF. Anote siempre la escala máxima del instrumento (ej. 2000) y su voltaje de prueba.", f_norm),
     ("4. Prueba de bombeo: anote el nivel en cada tiempo. Si mueve la válvula, anote también el caudal de esa lectura.", f_norm),
-    ("5. Recuperación, Bitácora, Hallazgos y Fotos: opcionales, pero ayudan a armar el informe sin preguntar después.", f_norm),
+    ("5. Recuperación: obligatoria al menos hasta los 10 minutos. Bitácora, Hallazgos y Fotos ayudan a armar el informe sin preguntar después.", f_norm),
     ("6. Revise la hoja Resultados antes de irse del pozo: si algo sale en rojo o amarillo, vuelva a medir o anótelo en Observaciones.", f_norm),
     ("", None),
     ("Colores", f_bold),
@@ -575,7 +587,7 @@ if EXAMPLE:
         "int_aut": 140, "rele_t": 54, "rele_asim": 5, "temporizador": 5,
         "v12": 390.5, "v23": 392.3, "v31": 398.8, "v1n": 228.8, "v2n": 224.8, "v3n": 229.4,
         "i1": 80.9, "i2": 81.5, "i3": 92.9,
-        "megger_max": 2000, "a12": 2000, "a23": 2000, "a31": 2000, "a1t": 2000, "a2t": 2000, "a3t": 2000,
+        "megger_v": 1000, "megger_max": 2000, "a12": "INF", "a23": 2000, "a31": 2000, "a1t": 2000, "a2t": 2000, "a3t": 2000,
         "prof_pozo": 73, "diam_pozo": '12"', "n_est": 1.30, "aforo_diam": '8"', "agua": "Turbia que aclara",
         "obs": "Al inicio agua turbia, aclaró con el tiempo.",
     }
@@ -586,12 +598,14 @@ if EXAMPLE:
         ref = wb.defined_names[k].attr_text.split("!")[1].replace("$", "")
         D[ref] = v
     D[wb.defined_names["a12"].attr_text.split("!")[1].replace("$", "")].comment = Comment(
-        "Ejemplo: la planilla original decía 'Infinito'. Se registra como la escala máxima supuesta de 2000 MΩ.", "Bombas Chile")
+        "Ejemplo: si el megger marca infinito se escribe INF (sobre la escala del instrumento).", "Bombas Chile")
     niveles = [13.02, 13.09, 13.15, 13.2, 13.26, 13.22, 13.28, 13.34, 13.39, 13.39, 13.38, 13.41]
     niveles = [11.11, 12.91] + niveles
     # times 1..10, 15,20,25,30
     for k, n in enumerate(niveles):
         P.cell(row=P0 + 1 + k, column=2, value=n)
+    for k, n in enumerate([13.41, 6.10, 4.20, 3.05, 2.40, 2.02, 1.80, 1.66, 1.55, 1.48, 1.43]):   # 0..10 min
+        R.cell(row=5 + k, column=2, value=n)
     B["A5"] = datetime.date(2026, 11, 24); B["B5"] = "Puesta en marcha del equipo y prueba de bombeo de 30 minutos."
 
 # ---------------- Protección ----------------

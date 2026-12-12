@@ -276,7 +276,7 @@ function nuevoInforme(base){
     bitacora: [{f: today(), a: ""}], hallazgos: [], fotos: FOTOS_SUG.map(d => ({id:null, desc:d, sug:true})),
     crono: {start:null, stop:null}, cronoRec: {start:null, stop:null} };
   if (base){
-    const keep = ["tipo","objetivo","cliente","pozo","sector","comuna","region","huso","utm_e","utm_n","q_req","b_marca","b_modelo","b_serie","b_etapas","b_q","b_h","col_diam","col_mat","col_largo","prof_bomba","retencion","m_marca","m_modelo","m_serie","m_hp","m_kw","m_rpm","m_v","m_in","arranque","cab_lineas","cab_largo","cab_seccion","mufa","int_aut","rele_t","rele_asim","temporizador","prot_nivel","vdf","prof_pozo","diam_pozo","constructor","aforo","aforo_diam","tecnico1","tecnico2"];
+    const keep = ["tipo","objetivo","cliente","pozo","sector","comuna","region","huso","utm_e","utm_n","q_req","b_marca","b_modelo","b_serie","b_etapas","b_q","b_h","col_diam","col_largo","col_diam2","col_largo2","col_mat","prof_bomba","m_marca","m_modelo","m_serie","m_hp","m_kw","m_rpm","m_v","m_in","arranque","cab_lineas","cab_largo","cab_tipo","cab_seccion","cab_seccion2","mufa","int_aut","rele_t","rele_asim","temporizador","prot_nivel","vdf","prof_pozo","diam_pozo","constructor","aforo","aforo_diam","tecnico1","tecnico2"];
     keep.forEach(k => { if (base.datos[k] != null) inf.datos[k] = base.datos[k]; });
   }
   if (FIREBASE){ inf.datos.n_informe = PROV; inf.n_prov = true; setTimeout(confirmarNumeros, 50); }
@@ -311,7 +311,17 @@ function abrir(id){
 function D(k){ return cur.datos[k]; }
 function N(k){ return toNum(cur.datos[k]); }
 function lecturas(){ return cur.prueba.filter(r => toNum(r.t) > 0 && toNum(r.n) != null).map(r => ({t:toNum(r.t), n:toNum(r.n), q:toNum(r.q), p:toNum(r.p)})); }
-function faltantes(){ return SPEC.campos.filter(c => c.k && c.r && (D(c.k) == null || String(D(c.k)).trim() === "")); }
+function faltantes(){
+  const f = SPEC.campos.filter(c => c.k && c.r && (D(c.k) == null || String(D(c.k)).trim() === ""));
+  if (!recupOK()) f.push({k:"_recup", l:"Recuperación hasta los 10 min"});
+  return f; }
+// recuperación obligatoria: al menos la lectura de los 10 minutos
+function recupOK(){ return (cur.recup || []).some(r => toNum(r.t) >= 10 && toNum(r.n) != null); }
+// aislación: acepta INF (sobre la escala del megger)
+function esInf(v){ return /^\s*(inf|∞|infinito)\s*$/i.test(String(v ?? "")); }
+function NA(k){ const v = cur.datos[k]; if (esInf(v)) return N("megger_max") != null ? N("megger_max") : Infinity; return toNum(v); }
+// sección de la oficina: no se muestra al técnico
+function esOficina(sec){ return /DATOS DE INGENIER/i.test(sec); }
 function calcular(){
   const L = lecturas();
   const nest = N("n_est");
@@ -321,13 +331,14 @@ function calcular(){
   let qf = N("q_final"); if (qf == null){ const qs = L.filter(x => x.q != null); if (qs.length) qf = qs[qs.length-1].q; }
   const qesp = (qf != null && abat != null && abat > 0) ? qf/abat : null;
   let vari = null; if (L.length >= 3){ const u = L.slice(-3).map(x => x.n); vari = Math.max(...u) - Math.min(...u); }
-  const pb = N("prof_bomba") != null ? N("prof_bomba") : N("col_largo");
+  const lcol = N("col_largo") != null ? N("col_largo") + (N("col_largo2") || 0) : null;
+  const pb = N("prof_bomba") != null ? N("prof_bomba") : lcol;
   const V = ["v12","v23","v31"].map(N), I = ["i1","i2","i3"].map(N);
   const vavg = V.every(x => x != null) ? (V[0]+V[1]+V[2])/3 : null;
   const iavg = I.every(x => x != null) ? (I[0]+I[1]+I[2])/3 : null;
   const inom = N("m_in"), arr = D("arranque");
   const iref = (inom != null && arr) ? (arr === "Estrella-Triángulo" ? inom/Math.sqrt(3) : inom) : null;
-  const A = ["a12","a23","a31","a1t","a2t","a3t"].map(N).filter(x => x != null);
+  const A = ["a12","a23","a31","a1t","a2t","a3t"].map(NA).filter(x => x != null);
   const amin = A.length ? Math.min(...A) : null;
   let pf = N("p_desc"); if (pf == null){ const ps = L.filter(x => x.p != null); if (ps.length) pf = ps[ps.length-1].p; }
   // altura dinámica total: nivel dinámico + pérdidas en la columna (Hazen-Williams) + presión en la boca del pozo
@@ -337,7 +348,9 @@ function calcular(){
     let v = parseFloat(t[0]); if (isNaN(v)) return null; if (t[1] && t[1].includes("/")){ const [a,b] = t[1].split("/").map(Number); if (b) v += a/b; } return v; };
   // Hazen-Williams + 10 % por pérdidas singulares (codos, válvulas)
   const hw = (q, dp, l, m) => (q && dp && l) ? 1.1*10.67*l*Math.pow(q/1000,1.852)/(Math.pow(CHW[m]||120,1.852)*Math.pow(dp*0.0254,4.87)) : null;
-  const hfcol = hw(qf, pulg(D("col_diam")), N("col_largo") != null ? N("col_largo") : pb, D("col_mat"));
+  const hf1 = hw(qf, pulg(D("col_diam")), N("col_largo") != null ? N("col_largo") : pb, D("col_mat"));
+  const hf2 = (N("col_largo2") != null && pulg(D("col_diam2"))) ? hw(qf, pulg(D("col_diam2")), N("col_largo2"), D("col_mat")) : 0;
+  const hfcol = hf1 == null ? null : hf1 + (hf2 || 0);
   const hfimp = hw(qf, pulg(D("imp_diam")), N("imp_largo"), D("imp_mat"));
   const zd = N("z_desc");
   const hdin = nd == null ? null : pf != null ? nd + pf*10.197 + (hfcol||0) : zd != null ? nd + (hfcol||0) + zd + (hfimp||0) : null;
@@ -363,9 +376,9 @@ function calcular(){
     checks.push({n:"Relé térmico / corriente de referencia", v, f:pct(v,0), crit:"95 % a 105 %", e: vdf ? "No aplica" : v == null ? "Falta dato" : (v >= .95 && v <= 1.05) ? "Cumple" : (v >= .85 && v <= 1.15) ? "Observación" : "No cumple",
       c: vdf ? "Protección térmica en el variador" : arr === "Estrella-Triángulo" ? "Referencia = In/√3 (" + fmt(iref) + " A) por ser estrella-triángulo" : ""}); }
   { const mx = N("megger_max"), mv = D("megger_v");
-    checks.push({n:"Aislación mínima (motor + cable)", v:amin, f: amin == null ? "—" : (mx != null && amin >= mx ? "> " + fmt(mx,0) : fmt(amin, amin < 10 ? 2 : 0)) + " MΩ", crit:"≥ 2 MΩ (Franklin AIM)",
+    checks.push({n:"Aislación mínima (motor + cable)", v:amin, f: amin == null ? "—" : amin === Infinity ? "∞ (INF)" : (mx != null && amin >= mx ? "> " + fmt(mx,0) + " MΩ" : fmt(amin, amin < 10 ? 2 : 0) + " MΩ"), crit:"≥ 2 MΩ (Franklin AIM)",
       e: amin == null ? "Falta dato" : amin >= 2 ? "Cumple" : amin >= .5 ? "Observación" : "No cumple",
-      c: amin == null ? "" : amin < .5 ? "Aislación dañada: no energizar" : (mx != null && amin >= mx) ? "Sobre la escala del instrumento" + (mv ? " (prueba a " + mv + " V)" : "") : ""}); }
+      c: amin == null ? "" : amin < .5 ? "Aislación dañada: no energizar" : (amin === Infinity || (mx != null && amin >= mx)) ? "Sobre la escala del instrumento" + (mv ? " (prueba a " + mv + " V)" : "") : ""}); }
   { const v = (pb != null && nd != null) ? pb - nd : null; const smin = N("sumer_min") != null ? N("sumer_min") : 5;
     const cs = [N("sumer_min") == null ? "Sin dato del fabricante: se usa 5 m." : "", N("prof_bomba") == null && v != null ? "Calculada con el largo de columna (aproximada)." : ""].filter(Boolean).join(" ");
     checks.push({n:"Sumergencia (bomba − nivel dinámico)", v, f: v == null ? "—" : fmt(v) + " m", crit:"≥ " + fmt(smin, smin % 1 ? 1 : 0) + " m", e: v == null ? "Falta dato" : v >= smin ? "Cumple" : v >= smin - 2 ? "Observación" : "No cumple", c: cs}); }
@@ -419,7 +432,7 @@ function actualizarHeader(){
   $("#hdrTitle").textContent = t;
 }
 function actualizarDots(){
-  const n = cur ? faltantes().length : 0;
+  const n = cur ? faltantes().filter(c => c.k !== "_recup").length : 0;
   const d = $("#dotDatos"); d.hidden = !n; d.textContent = n;
 }
 
@@ -437,6 +450,7 @@ function campo(c, onchange){
     inp = h("input", {id, type:"text", autocomplete:"off"}); inp.setAttribute("list", "dl_" + c.v[1]); inp.value = v;
   } else if (t === "date"){ inp = h("input",{id, type:"date"}); inp.value = v; }
   else if (t === "time"){ inp = h("input",{id, type:"time"}); inp.value = v; }
+  else if (t === "megohm"){ inp = h("input",{id, type:"text", inputMode:"text", autocomplete:"off", placeholder:"número o INF"}); inp.value = v; }
   else if (t === "decimal" || t === "whole"){ inp = h("input",{id, type:"text", inputMode: t === "whole" ? "numeric" : "decimal", autocomplete:"off"}); inp.value = v; }
   else if (c.k === "obs"){ inp = h("textarea",{id}); inp.value = v; }
   else { inp = h("input",{id, type:"text", autocomplete:"off"}); inp.value = v; }
@@ -452,6 +466,7 @@ function campo(c, onchange){
       else if (n < c.v[1] || n > c.v[2]) err = "Fuera de rango: entre " + c.v[1].toLocaleString("es-CL") + " y " + c.v[2].toLocaleString("es-CL") + ".";
       else if (t === "whole" && !Number.isInteger(n)) err = "Debe ser un número entero.";
     }
+    if (val && t === "megohm" && !esInf(val) && toNum(val) == null) err = "Escriba el número en MΩ, o INF si el megger marca infinito.";
     msg.textContent = err; msg.hidden = !err;
     wrap.classList.toggle("err", !!err);
     wrap.classList.toggle("missing", !!c.r && !val);
@@ -474,11 +489,12 @@ function datalists(){
 
 function renderDatos(v){
   v.append(datalists());
-  const falt = faltantes().length;
+  const falt = faltantes().filter(c => c.k !== "_recup").length;
   v.append(h("p",{class:"hint", text: falt ? "Llene de arriba hacia abajo. Las secciones con rojo tienen datos obligatorios pendientes (" + falt + ")." : "Todos los datos obligatorios están completos."}));
   const secs = []; let curSec = null;
-  SPEC.campos.forEach(c => { if (c.sec){ curSec = {t:c.sec, f:[]}; secs.push(curSec); } else curSec.f.push(c); });
+  SPEC.campos.forEach(c => { if (c.sec){ curSec = {t:c.sec, f:[], of: esOficina(c.sec)}; secs.push(curSec); } else curSec.f.push(c); });
   secs.forEach((s, i) => {
+    if (s.of) return;
     const pend = s.f.filter(c => c.r && (D(c.k) == null || String(D(c.k)).trim() === "")).length;
     const badge = h("span",{class:"pill " + (pend ? "bad" : "ok"), text: pend ? "faltan " + pend : "ok"});
     const updBadge = () => { const p = s.f.filter(c => c.r && (D(c.k) == null || String(D(c.k)).trim() === "")).length; badge.className = "pill " + (p ? "bad" : "ok"); badge.textContent = p ? "faltan " + p : "ok"; actualizarDots(); };
@@ -626,8 +642,9 @@ function renderPrueba(v){
   top.append(g); v.append(top);
   const a = bloqueLecturas(cur.prueba, "crono", true, "Descenso", "El cronómetro avisa con sonido y vibración en cada tiempo de lectura. Si mueve la válvula, anote el caudal de esa lectura.");
   v.append(a.card);
-  const det = h("details",{class:"sec"}, h("summary",null, h("span",{text:"RECUPERACIÓN (opcional)"}), h("span",{class:"chev",text:"›"})));
-  const b = bloqueLecturas(cur.recup, "cronoRec", false, "Recuperación", "Tiempo contado desde que se apaga la bomba.");
+  const det = h("details",{class:"sec"}, h("summary",null, h("span",{text:"RECUPERACIÓN (obligatoria, al menos 10 min)"}), h("span",{class:"pill " + (recupOK() ? "ok" : "bad"), text: recupOK() ? "ok" : "falta"}), h("span",{class:"chev",text:"›"})));
+  if (!recupOK() && lecturas().length) det.open = true;
+  const b = bloqueLecturas(cur.recup, "cronoRec", false, "Recuperación", "Obligatoria al menos hasta los 10 minutos. Tiempo contado desde que se apaga la bomba.");
   b.card.style.border = "0"; det.append(b.card); v.append(det);
   ticker = setInterval(() => { if (tab !== "prueba") { clearInterval(ticker); return; } a.tick(); b.tick(); }, 1000);
 }
@@ -713,7 +730,7 @@ function renderRes(v){
   v.append(h("div",{class:"estado " + r.cls, text:r.estado}));
   if (r.falt.length){
     const ml = h("div",{class:"missing-list"});
-    r.falt.forEach(c => { const b = h("button",{type:"button",text:c.l}); b.addEventListener("click", () => { const i = seccionDe(c.k); openSecs.add(i); setTab("datos"); setTimeout(() => { const el = $("#f_" + c.k); if (el){ el.scrollIntoView({block:"center"}); el.focus(); } }, 50); }); ml.append(b); });
+    r.falt.forEach(c => { const b = h("button",{type:"button",text:c.l}); b.addEventListener("click", () => { if (c.k === "_recup"){ setTab("prueba"); return; } const i = seccionDe(c.k); openSecs.add(i); setTab("datos"); setTimeout(() => { const el = $("#f_" + c.k); if (el){ el.scrollIntoView({block:"center"}); el.focus(); } }, 50); }); ml.append(b); });
     v.append(h("section",{class:"card"}, h("h2",{text:"Datos obligatorios pendientes"}), ml));
   }
   const ck = h("section",{class:"card"}, h("h2",{text:"Chequeos"}));
@@ -854,10 +871,12 @@ function ejemplo(){
     m_marca:"KSB", m_modelo:"UMA S 45/21", m_serie:"EJEMPLO-0002", m_hp:"60", m_kw:"45", m_rpm:"2894", m_v:"380", m_in:"93,7", arranque:"Estrella-Triángulo",
     cab_lineas:"2", cab_largo:"64", cab_seccion:"3x16 mm²", mufa:"BCH", int_aut:"140", rele_t:"54", rele_asim:"5", temporizador:"5",
     v12:"390,5", v23:"392,3", v31:"398,8", v1n:"228,8", v2n:"224,8", v3n:"229,4", i1:"80,9", i2:"81,5", i3:"92,9",
-    megger_max:"2000", a12:"2000", a23:"2000", a31:"2000", a1t:"2000", a2t:"2000", a3t:"2000", prof_pozo:"73", diam_pozo:'12"', n_est:"1,30", aforo_diam:'8"', agua:"Turbia que aclara",
+    megger_v:"1000", megger_max:"2000", a12:"2000", a23:"2000", a31:"2000", a1t:"2000", a2t:"2000", a3t:"2000", prof_pozo:"73", diam_pozo:'12"', n_est:"1,30", aforo_diam:'8"', agua:"Turbia que aclara",
     obs:"Al inicio agua turbia, aclaró con el tiempo."});
   const niv = {1:"11,11",2:"12,91",3:"13,02",4:"13,09",5:"13,15",6:"13,20",7:"13,26",8:"13,22",9:"13,28",10:"13,34",15:"13,39",20:"13,39",25:"13,38",30:"13,41"};
   inf.prueba.forEach(r => { if (niv[r.t]) r.n = niv[r.t]; });
+  const rec = {0:"13,41",1:"6,10",2:"4,20",3:"3,05",4:"2,40",5:"2,02",6:"1,80",7:"1,66",8:"1,55",9:"1,48",10:"1,43"};
+  inf.recup.forEach(r => { if (rec[r.t] != null) r.n = rec[r.t]; });
   inf.bitacora = [{f:"2026-12-01", a:"Puesta en marcha del equipo y prueba de bombeo de 30 minutos."}];
   return inf;
 }

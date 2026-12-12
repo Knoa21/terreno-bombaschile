@@ -1,0 +1,10 @@
+{
+  "_nota": "Datos que completa el ingeniero a cargo (no el técnico). Usar con: python3 informe/generar.py paquete.zip informe.html --oficina este_archivo.json. Los campos vacíos se ignoran.",
+  "ingeniero": "",
+  "sumer_min": "",
+  "curva_q1": "", "curva_h1": "",
+  "curva_q2": "", "curva_h2": "",
+  "curva_q3": "", "curva_h3": "",
+  "curva_q4": "", "curva_h4": "",
+  "curva_q5": "", "curva_h5": ""
+}

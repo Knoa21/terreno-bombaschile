@@ -37,3 +37,8 @@ Notas:
 - Las claves de `datos` son las de `campos` en `planilla/build_planilla.py` (ej. `b_marca`, `m_in`, `a1t`, `n_est`, `q_final`, `p_desc`, `obs`). En la planilla Excel cada clave es además un **nombre definido** (Fórmulas → Administrador de nombres), así que el generador puede leer cualquiera de las dos fuentes por nombre.
 - En `prueba`, la fila `t = 0` corresponde al nivel estático (`datos.n_est`).
 - Fotos con `archivo: null` = sugeridas que no se tomaron.
+- Aislación (`a12` … `a3t`): número en MΩ o el texto `INF` (el megger marcó infinito: sobre la escala `megger_max`). En `resultados.chequeos` un valor INF sin escala sale como `null` con texto "∞ (INF)".
+- Columna: `col_diam`/`col_largo` es el tramo 1 y `col_diam2`/`col_largo2` el tramo 2 si la columna cambia de diámetro. Largo total = suma.
+- Cable: `cab_tipo` (Plano drincable, RV-K, Goma H07RN-F), `cab_seccion` (línea 1) y `cab_seccion2` (línea 2, solo si es distinta).
+- Recuperación: obligatoria hasta los 10 min; si falta, `faltantes` incluye "Recuperación hasta los 10 min".
+- Datos de oficina (no los llena el técnico ni vienen en el paquete): `ingeniero`, `sumer_min`, `curva_q1..5`, `curva_h1..5`. Se pasan al generar con `--oficina archivo.json` (plantilla en `informe/oficina_ejemplo.json`); con `sumer_min` el generador rehace el chequeo de sumergencia.
